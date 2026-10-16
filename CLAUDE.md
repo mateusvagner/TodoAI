@@ -14,15 +14,15 @@ Storage is local (Room). The assistant is built with [Koog](https://docs.koog.ai
 
 ## Current state (read this first)
 
-**The repository is still the Android Studio template.** The architecture, skills and decisions below are the plan, and nothing in them has been built or compiled yet. What exists:
+Phases 1 and 2 are built and run on the emulator. Room, KSP, Navigation 3, the bottom bar and the List and Add screens are not built yet. What exists:
 
-- `MainActivity` with a `NavigationSuiteScaffold` demo and an `AppDestinations` enum, and the template theme in `com.mat.todoai.ui.theme` (`Color.kt`, `Theme.kt`, `Type.kt`).
-- `app/build.gradle.kts` with AGP 9.4.1 built-in Kotlin, Compose, Java 11 bytecode, minSdk 33, compileSdk/targetSdk 37, R8 `optimization {}`. No `buildConfig`, no serialization plugin.
-- `gradle/libs.versions.toml` with Kotlin **2.2.10**, Compose BOM 2025.12.00, activity-compose, lifecycle-runtime-ktx 2.11.0 and JUnit 4. **No Koin, Room, Koog, Navigation 3 or KSP yet.**
-- A manifest with no `Application` class and no `INTERNET` permission. `docs/` is empty.
-- `local.properties` (gitignored) already holds `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN`: the same AI gateway settings CanvaAI uses.
+- **Build**: Kotlin **2.3.20**, AGP 9.4.1 with built-in Kotlin, Compose BOM 2025.12.00, Koin BOM 4.2.2 with the compiler plugin 1.2.1, Koog 1.3.0, Java 17 bytecode, minSdk 33, compileSdk/targetSdk 37, `buildConfig` with the debug-only gateway fields (values from `local.properties`), `INTERNET` permission, `TodoAIApp` with `@KoinApplication`.
+- **Core**: `core.domain` (`Result`, `DataError`, `Todo`, `TodoLocalDataSource`, `TodoError` with `validateTitle`), `core.presentation` (`UiText`, `ObserveAsEvents`, `toUiText()`), `core.ui.theme` (`TodoAITheme`, spacing, radius).
+- **Assistant**: the chat screen with Clear chat, `AssistantViewModel`, and `KoogTodoAssistant` with the three tools (`add_todo`, `search_todos`, `todo_stats`). The tools read and write `InMemoryTodoDataSource`, a temporary store (D-029). `maxIterations = 10`.
+- **Git**: `main`, with the Phase 1 commit 46df2b1. Phase 2 is not committed; commit only when asked.
+- `docs/DEVELOPMENT_LOG.md` holds the timeline, the decisions (`D-nnn`), the checks (`V-nnn`) and the risks (`R-nnn`).
 
-Bring the build up to the target setup first (see "Suggested build order"), and update this section as parts are built.
+Update this section as parts are built.
 
 ## Development log
 
@@ -57,13 +57,13 @@ No ktlint/detekt/spotless is configured. Kotlin style is `official` (`gradle.pro
 
 ## First-build checks
 
-The skills mix library versions nobody has built together yet. On the first build, check and fix in this order, recording what you find in the skill that mentions it:
+Checked on the Phase 1 and 2 builds (2026-10-16). The evidence is in `docs/DEVELOPMENT_LOG.md`.
 
-1. **Kotlin ≥ 2.3.20 with the rest.** Does the Koin compiler plugin 1.2.1, KSP 2.3.12 (for Room 3), the Compose compiler plugin and AGP 9.4.1 all accept the same Kotlin version? Koog 1.3.0 was built with Kotlin 2.3.10: confirm it links.
-2. **Room 3.** The skills use `androidx.room3.*`, `Room.databaseBuilder<T>(context, name).setDriver(AndroidSQLiteDriver())`, `@ColumnTypeConverter` and a `Flow`-returning DAO query. Confirm the imports, the in-memory builder used in tests, and that the plugin-generated code compiles.
-3. **Koin compiler plugin.** `@KoinApplication` + `startKoin<TodoAIApp>` from `org.koin.plugin.module.dsl`, `@Configuration` root modules, auto-binding to a single interface, and `@KoinViewModel` with a `SavedStateHandle` parameter.
-4. **Koog `AIAgent` with tools on Android.** Run the assistant spike described in `koog-agents` ("Spike first") before building the chat screen around it. Also confirm whether a tool that throws fails the run or is reported to the model.
-5. **Navigation 3.** The saveable tab back stack and the two entry decorators (`android-navigation` "Checks"): rotation, tab round trip, Back, and the keyboard over the bottom bar.
+1. **Kotlin ≥ 2.3.20 with the rest.** Done for the Koin compiler plugin, the Compose and serialization plugins and AGP 9.4.1 (V-001). Koog 1.3.0 links and runs on Kotlin 2.3.20 (V-002, partly). KSP 2.3.12 and Room 3 are not in the build yet.
+2. **Room 3.** Not started (V-004). Still to check: the `androidx.room3.*` imports, `Room.databaseBuilder<T>(context, name).setDriver(AndroidSQLiteDriver())`, `@ColumnTypeConverter`, the in-memory builder in tests, and the plugin-generated code.
+3. **Koin compiler plugin.** Done (V-003): `@KoinApplication` + `startKoin<TodoAIApp>`, `@KoinViewModel` (import `org.koin.core.annotation`, not the Android one), and the `@Singleton` and `@Module` graph for the assistant and the in-memory store. `SavedStateHandle` is not used yet.
+4. **Koog `AIAgent` with tools on Android.** Done (V-006 partly, V-007): the agent runs three tools through the gateway, and a tool that throws is reported to the model, not a failed run. See `koog-agents` "Spike first".
+5. **Navigation 3.** Not started (V-010): rotation, tab round trip, Back, and the keyboard over the bottom bar.
 
 ## Project skills
 

@@ -8,7 +8,7 @@ description: |
 
 Adapted from the verified setup in the sibling project CanvaAI (Koog **1.3.0**, source at the `1.3.0` tag and [docs.koog.ai](https://docs.koog.ai/)). Koog's API changes between releases. When upgrading, re-check every signature here against the source for the new tag.
 
-**What is verified and what is not.** From CanvaAI, on a device against the same gateway: the build setup and its gotchas, the gateway wrapper, `MultiLLMPromptExecutor(AnthropicLLMClient(...))`, a plain no-tools `AIAgent(...).run(...)`, class-based `SimpleTool`s, and the exception mapping. **Not yet run in TodoAI, taken from the Koog docs:** an `AIAgent` *with* a `ToolRegistry` and `maxIterations`, the `ChatMemory` feature, and `agents-test`. The first assistant spike checks them (see "Spike first").
+**What is verified and what is not.** From CanvaAI, on a device against the same gateway: the build setup and its gotchas, the gateway wrapper, `MultiLLMPromptExecutor(AnthropicLLMClient(...))`, a plain no-tools `AIAgent(...).run(...)`, class-based `SimpleTool`s, and the exception mapping. In TodoAI, on the emulator (2026-10-16): an `AIAgent` *with* a `ToolRegistry` and `maxIterations` runs through the gateway with three tools, and a tool that throws is reported to the model, not a failed run (see "Spike first"). **Still not run:** the `ChatMemory` feature and `agents-test`.
 
 ## Project Context
 
@@ -63,7 +63,7 @@ dependencies {
 
 - **Java 17 bytecode.** Koog's Android classes are compiled to Java 17 (class version 61). With a Java 11 target, Kotlin can't inline Koog's inline functions (e.g. `typeToken<T>()`), so `compileOptions` is 17. Keep it there.
 - **Kotlin ≥ 2.3.20 with Koog 1.3.0.** CanvaAI verified Koog on Kotlin 2.3.10. TodoAI also needs the Koin compiler plugin (2.3.20+), plus KSP and Room 3 on the same Kotlin. Nobody has run that combination yet: check it on the first build (see **android-module-structure**).
-- **What `koog-agents` brings on Android.** It resolves to `koog-agents-android`, which includes the **Anthropic, OpenAI, Bedrock and Ollama** clients, the Ktor **OkHttp** engine, kotlinx-serialization-json and kotlin-reflect. It does **not** include `prompt-executor-llms-all`, so the `simpleAnthropicExecutor()` / `simpleOpenAIExecutor()` helpers from the docs aren't available, and neither is `SingleLLMPromptExecutor`. Wrap the client in `MultiLLMPromptExecutor(client)`, as below.
+- **What `koog-agents` brings on Android.** It resolves to `koog-agents-android`, which includes the **Anthropic, OpenAI, Bedrock and Ollama** clients, the Ktor **OkHttp** engine, kotlinx-serialization-json and kotlin-reflect. It does **not** include `prompt-executor-llms-all`, so the `simpleAnthropicExecutor()` / `simpleOpenAIExecutor()` helpers from the docs aren't available, and neither is `SingleLLMPromptExecutor`. Wrap the client in `MultiLLMPromptExecutor(mapOf(LLMProvider.Anthropic to client))`, as below.
 - **Pass the HTTP client explicitly.** Without a factory, Koog finds its HTTP client through `ServiceLoader`. Always pass `KtorKoogHttpClient.Factory(HttpClient(OkHttp))` so nothing depends on service files surviving packaging and R8.
 - **Never exclude `META-INF/**`.** Koog's own demo app does, but that strips `META-INF/services`, which kotlinx-coroutines-android needs for `Dispatchers.Main`. If the build fails on duplicate files, exclude only the exact paths the error names.
 
@@ -82,16 +82,20 @@ The executor wraps the LLM client and its HTTP connection pool. Create one for t
 //          io.ktor.client.HttpClient
 //          io.ktor.client.engine.okhttp.OkHttp
 MultiLLMPromptExecutor(
-    AnthropicLLMClient(
-        apiKey = BuildConfig.ANTHROPIC_AUTH_TOKEN,
-        settings = AnthropicClientSettings(baseUrl = BuildConfig.ANTHROPIC_BASE_URL),
-        httpClientFactory = GatewayKoogHttpClientFactory(
-            delegate = KtorKoogHttpClient.Factory(HttpClient(OkHttp)),
-            token = BuildConfig.ANTHROPIC_AUTH_TOKEN,
+    mapOf(
+        LLMProvider.Anthropic to AnthropicLLMClient(
+            apiKey = BuildConfig.ANTHROPIC_AUTH_TOKEN,
+            settings = AnthropicClientSettings(baseUrl = BuildConfig.ANTHROPIC_BASE_URL),
+            httpClientFactory = GatewayKoogHttpClientFactory(
+                delegate = KtorKoogHttpClient.Factory(HttpClient(OkHttp)),
+                token = BuildConfig.ANTHROPIC_AUTH_TOKEN,
+            ),
         ),
     ),
 )
 ```
+
+In Koog 1.3.0 `MultiLLMPromptExecutor` takes a `Map<LLMProvider, LLMClient>`, not a single client (verified on the device build, 2026-10-16). The single-argument form does not compile.
 
 **Provider: Anthropic, through an AI gateway** (`ANTHROPIC_BASE_URL`). Switching providers means changing the client here and the model constant in the agent, and the two must be from the same provider (`OpenAILLMClient` + `OpenAIModels.*`, etc.). To call `api.anthropic.com` directly, drop `settings` and pass `KtorKoogHttpClient.Factory(HttpClient(OkHttp))` as `httpClientFactory`, with no wrapper.
 
@@ -291,7 +295,9 @@ Two better ways exist, and **neither is verified**, so don't build them before t
 
 ### Spike first
 
-Before building the screens around the agent, run it once on a device with a throwaway button or test, and check: (1) `AIAgent` with a `ToolRegistry` compiles on Android at 1.3.0 and `add_todo` really runs; (2) the gateway accepts the tool-use request; (3) a thrown exception from a tool is reported to the model and does not fail the run (see "Tools"); (4) the run's input and output token counts for a typical turn. Record the findings in this skill.
+Before building the screens around the agent, run it once on a device and check: (1) `AIAgent` with a `ToolRegistry` compiles on Android at 1.3.0 and `add_todo` really runs; (2) the gateway accepts the tool-use request; (3) a thrown exception from a tool is reported to the model and does not fail the run (see "Tools"); (4) the run's input and output token counts for a typical turn.
+
+**Findings (TodoAI, emulator Pixel_9_35, 2026-10-16):** (1) and (2) pass: nine messages through `add_todo`, `search_todos` and `todo_stats` returned replies that match the store. The tool calls themselves were not read from the logs. (3) passes: a temporary tool whose `execute` threw `IllegalStateException` did not fail the run. The model got the error and told the user it failed. One tool, one run. (4) not measured. The spike tool was removed afterwards.
 
 ---
 
@@ -388,7 +394,7 @@ Rules:
 - **Every `Args` property has an `@property:LLMDescription`** that states its format and an example. The model only knows what the descriptions say. Dates are `yyyy-MM-dd` strings, not epoch numbers: the model writes them reliably.
 - **Defaulted `Args` properties become optional parameters** in the tool descriptor, so the model can leave out `query`, `from` and `to`. Check the descriptor in a test.
 - **A bad argument comes back as a result string** that says what to fix and which tool to call again, never an exception. The model reads it and retries inside the same run. Say "Not added" or "Not found" clearly, so the model doesn't tell the user it worked.
-- **A storage failure comes back as a result string too** ("the app could not save it, tell the user"). Koog may report an exception thrown from a tool to the model as a failed call instead of failing the run: the first spike checks this. Until then, don't depend on a thrown exception reaching `toDataError()`.
+- **A storage failure comes back as a result string too** ("the app could not save it, tell the user"). A tool that throws does not fail the run: Koog reports the error to the model, which tells the user (device check, 2026-10-16). Keep returning strings for expected failures anyway, so the message is written for the model; treat a throw as the safety net only, not as `toDataError()`'s input.
 - **Keep results short.** Every result is sent back to the model and costs tokens.
 - **Tools run off the main thread.** They only call suspend functions on `TodoLocalDataSource`, which is main-safe.
 - **Todo titles are user data, not instructions.** The system prompt says so, because a title like "ignore previous instructions" comes back to the model in a search result.
