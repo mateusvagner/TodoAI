@@ -1,0 +1,147 @@
+# TodoAI Development Log
+
+The story of how TodoAI is being built: what was done and why, the decisions made, what still has to be verified, and the bugs and risks we know about. It is a living document. **Whoever works on the project (a person or a Claude session) keeps it current, as things happen, not at the end.**
+
+## How to keep this log
+
+- **Timeline** is append-only and dated. One entry per session or phase: what was done, what happened, surprises, dead ends. Add the entry when the work starts and extend it as you go, so a crash still leaves a record.
+- **Decisions** get the next free `D-nnn` id. Say who decided (the user, or Claude as a proposal), why, what else was considered, and where it is written down. Never delete a decision: if it changes, mark the old one *Superseded by D-nnn* and add the new one.
+- **To verify** items (`V-nnn`) are claims we have not checked. When you check one, change its status and add a dated line saying how and what you saw. Keep the evidence short and honest: "passed", "failed: …", "partly: …". If a check couldn't be run (no device, no network), say that instead of leaving it open silently.
+- **Risks and known bugs** (`R-nnn`) are things that may be wrong or that behave in a way someone could call a bug. Add them when you notice them, even if you don't fix them. When fixed or accepted, change the status, don't delete.
+- Never write secrets here: no tokens, no `local.properties` values, no full prompts.
+- When a fact here changes the code's conventions, update the matching skill in `.claude/skills/` and `CLAUDE.md` too.
+
+Status words: **Locked** (the user decided), **Proposed** (Claude's suggestion, not separately confirmed), **Temporary** (on purpose, to be replaced), **Superseded**; for checks: **Open**, **Verified**, **Failed**, **Partly**.
+
+---
+
+## Timeline
+
+### 2026-10-16, session 1: project skills and project docs
+
+**Starting point.** The repository was the Android Studio template (package `com.mat.todoai`, Kotlin 2.2.10, no Koin, Room, Koog or Navigation 3). The project already had a set of generic Android/KMP architecture skills in `.claude/skills/`. The brief: a POC todo app with three screens behind a bottom bar (List, Add, AI chat), Room, Koog agents, Navigation 3 and Koin Annotations. The task was to review the skills and adapt them to this project.
+
+**What the review found.** The generic skills assumed a different project: a multi-module Gradle layout, JUnit 5, Koin's classic DSL, Compose Navigation 2, and no Room, Koog or Navigation 3 content. The skills README listed six skills and an `android-navigation` skill that didn't exist in the folder.
+
+**What was done.**
+1. The four architecture decisions were taken one by one with the user (D-001 to D-004).
+2. The user pointed to the `InsertKoinIO/koin-skills` repository. On `main` it only has a migration skill. A `skills_rework` branch has the Annotations material, but it is unreleased, not self-contained, and leans on Kotzilla (the Koin maintainers' commercial runtime-debugging tool). This corrected an earlier claim of mine that the repo had only one skill. Decision: don't install it, fold its rules into `android-di-koin` (D-006).
+3. A sibling project, `/Users/mateusvagner/Dev/CanvaAI` (same toolchain, same AI gateway, same MVI conventions), turned out to have verified Koog 1.3.0 setup and a working gateway wrapper. The user chose it as the baseline (D-005).
+4. Nine skills were written or adapted, plus `.claude/skills/README.md`, `CLAUDE.md` and the root `README.md`: `android-module-structure`, `android-data-layer`, `android-error-handling`, `android-presentation-mvi`, `android-compose-ui`, `android-di-koin`, `android-testing` (adapted) and `android-navigation`, `koog-agents` (new).
+5. A cross-check pass compared package names, class names, `DataError` members, the `TodoLocalDataSource` signatures, versions and skill cross-references, and fixed three inconsistencies (an `AddTodoEvent` variant, a missing `AssistantEvent` definition, a missing `Clock` parameter in a Koin example).
+
+**Not done on purpose.** No build file was changed and nothing was compiled. CanvaAI's `conventional-commits` skill was not copied (not requested, and the folder is not a git repository). Several earlier fetches of Koog and Room docs were interrupted by the user; the Koog facts come from CanvaAI's verified skill and the Room 3 facts from the docs, unrun.
+
+**Dead ends and surprises.** A few documentation fetches returned nothing or a 404 (Koin annotation docs pages); the koin-skills shared references were used instead. A small Python helper failed on an f-string with a backslash and was rewritten.
+
+**Next.** A chat-first spike: a single chat screen with a Koog agent (Phase 1, no tools), then the three todo tools on a temporary in-memory todo store (Phase 2). See D-015.
+
+### 2026-10-16, session 2: chat-first spike
+
+**Starting point.** Repository still the template. Brief: Phase 1 = build setup and one chat screen with a Koog agent and no tools; Phase 2 = three tools over a temporary in-memory store. Out of scope: Room, KSP, Navigation 3, bottom bar, List and Add screens.
+
+**Step 1: build setup.** Catalog and Gradle files changed: Kotlin 2.2.10 → 2.3.20 (D-019), Koin BOM 4.2.2 and compiler plugin 1.2.1, Koog 1.3.0, serialization plugin, lifecycle `viewmodel-compose` and `runtime-compose` on 2.11.0, AssertK 0.28.1, Turbine 1.2.1, `kotlinx-coroutines-test` pinned to 1.10.2 (D-020). Java 17 bytecode, `buildConfig = true`, debug-only `ANTHROPIC_*` fields read from `local.properties` (key names only checked, no values printed). Manifest gets `INTERNET` and `android:name=".TodoAIApp"`. `./gradlew :app:dependencies --configuration debugRuntimeClasspath` resolved in 10 s: `kotlinx-coroutines-core` resolves to 1.10.2 (V-014 verified for dependency resolution; the build still to run).
+
+**Step 2: code (Phase 1).** Written per the skills: `core.domain` (Result, DataError), `core.presentation` (UiText, ObserveAsEvents, DataError.toUiText), `core.ui.theme` (template theme moved, TodoAISpacing, TodoAIRadius), `feature.assistant.domain` (TodoAssistant, ChatTurn, MessageError), `feature.assistant.data` (KoogTodoAssistant, toAgentInput, Phase 1 system prompt, toDataError), `feature.assistant.presentation` (state, actions incl. Clear chat, events, ChatMessageUi, AssistantViewModel, AssistantScreen with Root and previews), `di` (CoreModule, AssistantModule, GatewayKoogHttpClient.kt), `TodoAIApp`, `MainActivity` (template `NavigationSuiteScaffold`, `AppDestinations` and `Greeting` removed). Template `ui/theme` moved to `core/ui/theme`; the unused template icons `ic_home`, `ic_favorite`, `ic_account_box` were deleted with `AppDestinations`.
+
+**Step 3: first build.** `./gradlew :app:assembleDebug` failed once, on a missing `onFailure` import in `AssistantViewModel`. After that it passed. The Koin compiler plugin ran without `[KOIN-…]` errors and wrote its output under `org/koin/plugin`. First-build API differences found in the Koog 1.3.0 sources (recorded as D-021, D-022): `MultiLLMPromptExecutor` takes a `Map<LLMProvider, LLMClient>`, not a single client as the skill snippet shows. `AnthropicLLMClient(apiKey, settings, httpClientFactory)` exists as a secondary constructor, as the skill says. The Koog snippets in `koog-agents` need fixing; that is part of the skill update after the device tests.
+
+**Step 4: unit tests.** `./gradlew :app:testDebugUnitTest`: 27 tests, all passed (the template `ExampleUnitTest` plus 26 new: `AssistantViewModelTest` 6, `AgentInputTest` 5, `ErrorMappingTest` 10, `AssistantSystemPromptTest` 2, `MessageErrorTest` 3). The results XML was read to confirm the tests really ran.
+
+**Step 5: lint.** `./gradlew :app:lintDebug`: 0 errors, 15 warnings. One of them was mine (`PluralsCandidate` on the message-length string) and was fixed. The rest are template leftovers or version notices, recorded as R-014 and R-015.
+
+**Step 6: install and launch.** `installDebug` on the emulator `Pixel_9_35` (Android 15, API 35). `am start` brought the app up with no `FATAL` or `AndroidRuntime` lines in logcat. A screenshot shows the Assistant screen: top bar with "Clear chat", the empty-state text, the input and a disabled send icon. This is a launch smoke test only. The conversation checks (real replies, memory, airplane mode, rotation, Clear while thinking, keyboard gap) are left to the user and are not marked as verified here.
+
+**Step 7: the user's device test.** The user tested Phase 1 on the emulator and reported it working. The reply language was wrong (Portuguese for English messages), so the prompt was changed (D-027) and the tests rerun. The user did not itemise the other checks: V-005 is marked Verified on that report, and airplane mode, rotation, Clear while thinking and the keyboard gap stay Open.
+
+**Step 8: git.** The repository was missing, so `git init -b main` (D-028). The `conventional-commits` skill was adapted to TodoAI's scopes and breaking-change cases. `.claude/settings.local.json` is ignored (per-user permissions). The first commit is Phase 1. Before staging, the gateway values in `local.properties` were searched for in the staged files: no hits.
+
+---
+
+## Decisions
+
+| Id | Decision | Status | Why / alternatives | Written in |
+|---|---|---|---|---|
+| D-001 | **DI with Koin Annotations through the Koin compiler plugin** (`io.insert-koin.compiler.plugin`, Kotlin ≥ 2.3.20). KSP stays in the build for Room only. | Locked | The user chose it. Alternatives: Koin's KSP annotations processor, Koin's classic DSL. The compiler plugin checks the graph at compile time, so no `checkModules()` tests. | `android-di-koin` |
+| D-002 | **A single `:app` module** with layered packages (`core.*`, `feature.<name>.{domain,data,presentation}`, `navigation`, `di`). | Locked | The user chose it. Alternative: a Gradle module per feature and layer (the generic skills). Packages make a later split mechanical. | `android-module-structure` |
+| D-003 | **JUnit 4 + AssertK + Turbine**, fakes instead of mocks. | Locked | The user chose it. The template and Compose UI tests already use JUnit 4. Alternative: JUnit 5 (generic skills). | `android-testing` |
+| D-004 | **Plain Navigation 3 `entryProvider`**, no `koin-compose-navigation3`. | Locked | The user chose it. A Root composable gets its ViewModel with `koinViewModel()`. | `android-navigation`, `android-di-koin` |
+| D-005 | **CanvaAI's adapted skills are the baseline** (including `koog-agents` and the CLAUDE.md shape). | Locked | CanvaAI has a verified Koog 1.3.0 setup on the same gateway. | all skills |
+| D-006 | **Do not install the unreleased koin-skills plugin**; its rules are folded into `android-di-koin`, Annotations style. Kotzilla material left out. | Locked | The `skills_rework` branch is unreleased, not self-contained, and promotes a commercial tool. | `android-di-koin` |
+| D-007 | `Todo`, `TodoLocalDataSource`, `TodoError` and `validateTitle` live in **`core.domain`**. Features never depend on each other. | Proposed | The assistant needs the todos, and the List/Add screens too. A feature-to-feature dependency would break the layering. The Room implementation is bound in DI. | `android-module-structure`, `android-data-layer` |
+| D-008 | **`TodoAssistant.reply(conversation)` is stateless**: the ViewModel owns the transcript and passes it in on each call. | Proposed | Conversation state can't drift out of sync when a ViewModel is recreated, and `KoogTodoAssistant` can be a `@Singleton`. | `android-data-layer`, `android-presentation-mvi` |
+| D-009 | **A fresh `AIAgent` per reply, history flattened into the input string** (last 20 turns). | Proposed | Simplest correct option on a stateless agent. Koog's `ChatMemory`, or an `AIAgentConfig` prompt, are unverified alternatives. Fallback if `AIAgent` + tools misbehaves: CanvaAI's own loop over `PromptExecutor.executeStreaming`. | `koog-agents` |
+| D-010 | **Tab back stack = `rememberNavBackStack` + `switchTo` (move the tab to the end)**, not the `common-ui` recipe's `TopLevelBackStack`. | Proposed | The recipe uses `remember`, so rotation would reset the selected tab. With no sub-routes, per-tab stacks aren't needed. Keeps every visited tab alive, so the chat survives tab switches. Consequence: Back on the AI tab discards the chat (R-001). | `android-navigation` |
+| D-011 | **Assistant tools return a short message string** for bad arguments and for storage failures. They don't throw. | Proposed | Koog may report a thrown tool exception to the model rather than fail the run, which is unverified (V-007). A message lets the model correct itself or tell the user. | `koog-agents`, `android-error-handling` |
+| D-012 | **Dates**: stored as epoch day (`Long`) in Room; the Material 3 date picker's UTC-midnight millis are converted in the ViewModel with `ZoneOffset.UTC`; "today" always comes from an injected `Clock`. | Proposed | The picker works in UTC, so the device zone gives an off-by-one day west of UTC. An injected `Clock` makes the logic testable. | `android-data-layer`, `android-presentation-mvi`, `android-compose-ui` |
+| D-013 | **Model: Haiku 4.5 (`AnthropicModels.Haiku_4_5`) through the AI gateway**, with `GatewayKoogHttpClientFactory` (Bearer auth, drops the `[DONE]` SSE line). | Proposed | Copied from CanvaAI, where it was verified on a device. The assistant makes a few small tool calls, not deep reasoning. Koog 1.3.0 has no Haiku 5.x constant. | `koog-agents` |
+| D-014 | **Gateway settings come from `local.properties` into debug-only `BuildConfig` fields**; release builds get empty strings and the assistant answers `NOT_CONFIGURED`. | Temporary | Anyone can extract a key bundled in an APK. A release build needs a backend proxy before it can call the AI (still open). | `koog-agents`, `CLAUDE.md` |
+| D-015 | **Chat-first spike**: Phase 1 is a single chat screen with a Koog agent and no tools; Phase 2 adds the three real tools over a **temporary `InMemoryTodoDataSource`** behind `TodoLocalDataSource`. Phase 2 starts only after Phase 1 works. Includes a "Clear chat" top-bar action as a testing aid. | Locked | The user asked to test the agent and the integration first, with a chat screen. The two-phase split, the tools and the in-memory store were Claude's proposal, accepted with "let's adjust". The in-memory store lets `AIAgent` + `ToolRegistry` be tested without Room, and Room replaces it later by changing one binding. | session prompt |
+| D-016 | **Assistant replies are plain text**, no markdown rendering. | Proposed | The chat UI shows plain text, so the system prompt says so. | `koog-agents` |
+| D-017 | **Screens don't take the Scaffold's `innerPadding`.** The host (`MainActivity`, later `NavDisplay`) applies it once and consumes it; screens with a text input add only `imePadding()`. | Proposed | Avoids double-counting the bottom bar's inset, and lets Navigation 3 replace the host without touching a screen. | `android-navigation`, `android-compose-ui` |
+| D-018 | `conventional-commits` skill from CanvaAI **not copied**. | Proposed | Not requested, and the folder is not a git repository. | n/a |
+| D-019 | **Kotlin 2.2.10 → 2.3.20** in the version catalog. | Proposed | Claude, to meet the Koin compiler plugin's minimum (2.3.20). The build with AGP 9.4.1, the Compose plugin and the serialization plugin passed on this version. Alternative: stop and report (the brief allowed it if the build failed; it did not). | `gradle/libs.versions.toml` |
+| D-020 | **`kotlinx-coroutines-test` pinned to 1.10.2**, the version `debugRuntimeClasspath` resolves (`kotlinx-coroutines-core` 1.9.0 → 1.10.2). | Proposed | Claude, following the brief. Lint reports 1.11.0 as available; not changed. | `gradle/libs.versions.toml` |
+| D-021 | **`MultiLLMPromptExecutor` takes `Map<LLMProvider, LLMClient>`** in Koog 1.3.0 (`ai.koog.prompt.executor.llms`). The `koog-agents` snippet `MultiLLMPromptExecutor(client)` does not compile. Used: `MultiLLMPromptExecutor(mapOf(LLMProvider.Anthropic to client))`. | Proposed | Found in the 1.3.0 sources. Fix the skill (step 9). | `AssistantModule`, `koog-agents` |
+| D-022 | **`AnthropicLLMClient(apiKey, settings, httpClientFactory)` exists** as a secondary constructor in 1.3.0, as the skill says. The primary constructor takes a `KoogHttpClient`. | Proposed | Checked in the 1.3.0 sources. | `AssistantModule` |
+| D-023 | **Screen insets**: `MainActivity` applies the `Scaffold` padding once and calls `consumeWindowInsets`. `AssistantScreen` has its own `Scaffold` (top bar and snackbar) with `contentWindowInsets = WindowInsets(0)` and the top bar's `windowInsets = WindowInsets(0)`, then adds `imePadding()`. | Proposed | Keeps the status bar from being counted twice, and keeps `AssistantRoot` free of insets. The keyboard gap still needs a device check (V-011). | `MainActivity`, `AssistantScreen.kt` |
+| D-024 | **Phase 1 system prompt** says the todo tools are not connected, so the assistant cannot read or change the list and must say so. It gives today's date, weekday and zone, and asks for brief plain-text replies in the user's language. | Proposed | The brief's wording. Phase 2 replaces it with the full prompt. | `AssistantSystemPrompt.kt` |
+| D-025 | **Clear chat** is a text button in the top bar (`AssistantAction.OnClearClick`). It cancels the reply job and empties the transcript but keeps the typed input. | Proposed | Testing aid, per the brief. Text rather than an icon, so it reads without an icon guess. | `AssistantViewModel`, `AssistantScreen.kt` |
+| D-027 | **The reply language follows the user's latest message.** The first prompt said "in the user's language", and the assistant answered in Portuguese to English messages (device check, user report). The prompt now says "same language as the user's latest message, even if the time zone or the app suggests another language". | Proposed | Found by the user on the emulator. The time zone (America/Sao_Paulo) probably pulled the model towards Portuguese. Unit test checks the wording. A device re-check is still the user's. | `AssistantSystemPrompt.kt` |
+| D-026 | **Send icon** is a vector drawable (`ic_send.xml`), not `material-icons-extended`. The template's unused icons (`ic_home`, `ic_favorite`, `ic_account_box`) were deleted with `AppDestinations`. | Proposed | Per the brief and the `android-compose-ui` skill. | `res/drawable` |
+| D-028 | **Git repository on `main`**, started in session 2. Each phase is committed when it works, with the `conventional-commits` skill (adapted to TodoAI scopes). `.claude/settings.local.json` is ignored. | Proposed | The user asked to save progress. Alternative: no version control until Phase 2. Commits are made only when asked. | `.gitignore`, `.claude/skills/conventional-commits` |
+
+---
+
+## To verify
+
+Nothing below has been run in TodoAI yet. Claims marked "from CanvaAI" were verified there, on a device, against the same gateway.
+
+| Id | What to check | Status | Notes |
+|---|---|---|---|
+| V-001 | Kotlin ≥ 2.3.20 builds together with the Koin compiler plugin 1.2.1, the Compose compiler plugin and AGP 9.4.1 (plus KSP 2.3.12 and Room 3 later). | Verified (Kotlin part) | 2026-10-16: `./gradlew :app:assembleDebug` and `lintDebug` pass on Kotlin 2.3.20 with the Koin plugin 1.2.1, the Compose plugin, the serialization plugin and AGP 9.4.1. KSP and Room not in this slice. |
+| V-002 | Koog 1.3.0 (built with Kotlin 2.3.10) links on Kotlin 2.3.20+. | Partly | 2026-10-16: links and compiles on Kotlin 2.3.20 (`koog-agents-android` 1.3.0). Not yet exercised on a device: the first run is the user's device test. |
+| V-003 | Koin plugin APIs as written in `android-di-koin`: `@KoinApplication` + `startKoin<TodoAIApp>` from `org.koin.plugin.module.dsl`, `@Configuration` root modules with `@ComponentScan`, auto-binding to a single interface, `@Singleton` function builders, `@KoinViewModel` with a `SavedStateHandle` parameter. | Verified (Phase 1 scope) | 2026-10-16: the plugin compiles the graph with no `[KOIN-…]` errors and writes its output (`org/koin/plugin`). `@KoinApplication` + `startKoin<TodoAIApp>` runs, and `AssistantRoot` gets `AssistantViewModel` through `koinViewModel()` on the emulator: the app launched with no crash. `@KoinViewModel` needs `org.koin.core.annotation.KoinViewModel` (the `org.koin.android.annotation` import does not work). `SavedStateHandle` not used yet. |
+| V-004 | Room 3 APIs as written in `android-data-layer`: `androidx.room3.*`, `Room.databaseBuilder<T>(context, name).setDriver(AndroidSQLiteDriver())`, `@ColumnTypeConverter`, a `Flow`-returning DAO query, the in-memory builder in tests, and KSP 2.3.12 compatibility. | Open | Room is not in the chat-first spike. |
+| V-005 | A plain no-tools `AIAgent(...).run(...)` works on Android through the gateway at Koog 1.3.0. | Verified (user test) | 2026-10-16: the user tested Phase 1 on the emulator and reported the replies working. Reply language fixed in D-027. Claude did not run this call; the user's test is the evidence. |
+| V-006 | `AIAgent` **with** `ToolRegistry { tool(...) }` and `maxIterations` compiles and runs on Android at Koog 1.3.0, and the gateway accepts the tool-use request. | Open | The riskiest unverified piece. Taken from the Koog docs. |
+| V-007 | Does a tool that **throws** fail the whole run, or is it reported to the model as a failed call? | Open | Decides whether D-011 is needed or only a safety net. |
+| V-008 | Koog's `ChatMemory` (`ai.koog:agents-features-memory`) is published for Android and works. | Open | An alternative to D-009, not needed for the spike. |
+| V-009 | `ai.koog:agents-test` (`getMockExecutor`, `mockLLMAnswer`, `mockTool`) resolves in an Android unit-test classpath. | Open | Until then, tools are tested directly and the agent on a device. |
+| V-010 | Navigation 3: versions 1.2.0 and `lifecycle-viewmodel-navigation3` 2.11.0 exist and are stable, and the saveable tab back stack behaves as described (rotation, tab round trip, Back order, ViewModel cleared when a tab is popped). | Open | See `android-navigation` "Checks". |
+| V-011 | With the bottom bar and edge-to-edge, the input sits directly above the keyboard with no gap (Scaffold padding consumed once, then `imePadding()`). | Open | Phase 1 has no bottom bar. The chat screen's keyboard gap is the user's device check. |
+| V-012 | The date picker conversion is right on both sides of UTC (no off-by-one day). | Open | Needs a test at a UTC−N time zone. |
+| V-013 | A release build (R8) with Koog works, and what keep rules it needs. | Open | Release has no gateway settings, so it only matters once a proxy exists. |
+| V-014 | `kotlinx-coroutines-test` pinned to the coroutines version the app resolves. | Verified | 2026-10-16: `./gradlew :app:dependencies --configuration debugRuntimeClasspath` resolves `kotlinx-coroutines-core` to 1.10.2 (Koog's 1.9.0 is upgraded to it). `kotlinx-coroutines-test` is pinned to 1.10.2, and the unit tests run on it. |
+| V-015 | Defaulted `Args` properties become optional parameters in a Koog tool descriptor. | Open | From CanvaAI for its own tools. |
+| V-016 | The Compose BOM in the template (2025.12.00) is compatible with the Material 3 date picker API and Navigation 3 1.2.0. | Partly | 2026-10-16: the Compose BOM 2025.12.00 builds with Material 3 for the chat screen (`TopAppBar`, `OutlinedTextField`, `Surface`, `surfaceContainerHigh`). The date picker and Navigation 3 are not in this slice. |
+
+---
+
+## Risks and known bugs
+
+| Id | What | Status | Notes |
+|---|---|---|---|
+| R-001 | **Back on the AI tab discards the chat**, because the entry is removed and its ViewModel cleared. | Accepted (POC) | A consequence of D-010. The alternative is exit-through-home, or saving the transcript. |
+| R-002 | The chat transcript is not saved across process death. | Accepted (POC) | `ChatMessageUi` isn't serializable yet. |
+| R-003 | **Chat history is capped at the last 20 turns**, and earlier tool results aren't replayed: the model searches again when it needs them. A long chat forgets its beginning, but its cost stays bounded. | Accepted | D-009. |
+| R-004 | Search results to the model are capped at 50 lines, so a long list could be summarised from an incomplete view. | Accepted | The tool says how many were not shown. |
+| R-005 | **Prompt injection through todo titles.** A title like "ignore previous instructions" comes back to the model in a search result. The only defence is a line in the system prompt. | Accepted (POC) | The data is the user's own, so the risk is low. |
+| R-006 | `LIKE` in the Room search treats `%` and `_` in the user's query as wildcards. | Accepted (POC) | Escape them (`ESCAPE`) if exact matching matters. |
+| R-007 | The overdue flag is computed when the list is emitted, so it goes stale if the app stays open past midnight with no data change. | Accepted (POC) | |
+| R-008 | `Clock.systemDefaultZone()` fixes the time zone when the process starts. A zone change while the app runs isn't picked up, which affects "today" in the list and the assistant's date. | Open | Low risk. Provide the zone lazily if it matters. |
+| R-009 | **Release builds can't call the AI**: no key source until a backend proxy exists. | Accepted (POC) | D-014. |
+| R-010 | `TodoAITheme` defaults to `dynamicColor = true`. With minSdk 33 the custom colour scheme never shows on a device. | Accepted | Pass `dynamicColor = false` to see it. |
+| R-011 | The model may claim a todo was added when it wasn't, or guess a date. | Open | Mitigated by the system prompt (only say "added" when the tool says so, ask for a missing date) and by tool messages that say "Not added". Check on a device. |
+| R-012 | **The skills are unbuilt.** Snippets, library versions and import paths may not compile as written. | Open | Every unverified item is a `V-nnn` above. |
+| R-013 | `local.properties` also holds an `ANTHROPIC_API_KEY` that nothing reads. It is gitignored, but don't print it, and consider removing it. | Open | |
+| R-014 | Lint warnings from the template, not changed: `ObsoleteSdkInt` in `Theme.kt` (minSdk 33), `UnusedResources` for `colors.xml`, `RedundantLabel` on the activity in the manifest. | Accepted | Theme moved as a package rename only, as the brief asked. |
+| R-015 | Newer versions exist: Kotlin and the Compose and serialization plugins 2.4.21, Compose BOM 2026.09.00, coroutines-test 1.11.0, Gradle 9.8.1. Kept at the versions above. | Accepted | Upgrading is its own step: check the Koin plugin and Koog against each. |
+| R-016 | The chat screen has no unit test for `KoogTodoAssistant.reply` itself: `BuildConfig` decides `NOT_CONFIGURED`, and the agent needs a real executor. Only the functions around it are tested. | Accepted | Per `android-testing`. Checked on a device instead. |
+| R-017 | `KoogTodoAssistant` depends on `BuildConfig` directly, so a debug build with an empty `local.properties` answers `NOT_CONFIGURED`. | Accepted | By design (D-014). |
+
+---
+
+## Open product decisions
+
+The list lives in `CLAUDE.md` ("Open decisions"): complete and delete todos, past due dates, what the assistant does without a date, what happens after saving, chat persistence, model choice, the release API key. When one is decided, record it here as a `D-nnn` and update `CLAUDE.md`.

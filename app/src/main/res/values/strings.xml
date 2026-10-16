@@ -1,0 +1,26 @@
+<resources>
+    <string name="app_name">TodoAI</string>
+
+    <string name="assistant_title">Assistant</string>
+    <string name="assistant_clear">Clear chat</string>
+    <string name="assistant_input_label">Message</string>
+    <string name="assistant_send">Send message</string>
+    <string name="assistant_thinking">Assistant is thinking</string>
+    <string name="assistant_you">You</string>
+    <string name="assistant_assistant">Assistant</string>
+    <string name="assistant_empty">Ask the assistant something. Its tools for reading and changing your list are not connected yet, so it cannot see your todos.</string>
+
+    <string name="error_no_internet">No internet connection</string>
+    <string name="error_request_timeout">The request timed out</string>
+    <string name="error_unauthorized">The AI key was rejected</string>
+    <string name="error_rate_limited">Too many requests, try again in a moment</string>
+    <string name="error_server">The AI service is having problems, try again later</string>
+    <string name="error_unknown">Something went wrong</string>
+    <string name="error_local_unknown">Could not read or save your todos</string>
+    <string name="error_disk_full">Not enough storage space</string>
+    <string name="error_agent_not_configured">The assistant is not configured in this build</string>
+    <string name="error_agent_step_limit">The assistant took too many steps</string>
+    <string name="error_agent_invalid_response">The assistant\'s answer could not be used</string>
+    <string name="error_message_empty">Type a message first</string>
+    <string name="error_message_too_long">Message is too long, the limit is %1$d</string>
+</resources>
