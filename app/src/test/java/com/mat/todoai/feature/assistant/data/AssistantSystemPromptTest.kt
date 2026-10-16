@@ -19,10 +19,12 @@ class AssistantSystemPromptTest {
     }
 
     @Test
-    fun `the prompt names every registered tool`() {
+    fun `the prompt names every tool the assistant gets`() {
         val prompt = assistantSystemPrompt(clock)
 
-        val names = todoToolRegistry(FakeTodoLocalDataSource(), clock).tools.map { it.name }
+        // The same three tools AssistantModule.assistantTools() provides.
+        val fake = FakeTodoLocalDataSource()
+        val names = listOf(AddTodoTool(fake), SearchTodosTool(fake), TodoStatsTool(fake, clock)).map { it.name }
         assertThat(names.toSet()).isEqualTo(setOf("add_todo", "search_todos", "todo_stats"))
         names.forEach { assertThat(prompt).contains(it) }
     }

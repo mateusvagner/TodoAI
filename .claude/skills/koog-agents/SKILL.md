@@ -225,8 +225,8 @@ android {
 //          kotlin.coroutines.cancellation.CancellationException
 @Singleton
 class KoogTodoAssistant(
-    private val promptExecutor: PromptExecutor,
-    private val todos: TodoLocalDataSource,
+    private val llm: AssistantLlm,
+    private val tools: List<ToolBase<*, *>>,
     private val clock: Clock,
 ) : TodoAssistant {
 
@@ -237,11 +237,7 @@ class KoogTodoAssistant(
             promptExecutor = promptExecutor,
             llmModel = AnthropicModels.Haiku_4_5,
             systemPrompt = assistantSystemPrompt(clock),
-            toolRegistry = ToolRegistry {
-                tool(AddTodoTool(todos))
-                tool(SearchTodosTool(todos))
-                tool(TodoStatsTool(todos, clock))
-            },
+            toolRegistry = ToolRegistry { tools.forEach { tool(it) } },
             maxIterations = MAX_ITERATIONS,
         )
         return try {
@@ -397,6 +393,7 @@ Rules:
 - **A storage failure comes back as a result string too** ("the app could not save it, tell the user"). A tool that throws does not fail the run: Koog reports the error to the model, which tells the user (device check, 2026-10-16). Keep returning strings for expected failures anyway, so the message is written for the model; treat a throw as the safety net only, not as `toDataError()`'s input.
 - **Keep results short.** Every result is sent back to the model and costs tokens.
 - **Tools run off the main thread.** They only call suspend functions on `TodoLocalDataSource`, which is main-safe.
+- **Pass the tool list as a wrapper, not a bare `List`.** Koin resolves a `List<T>` parameter as every definition of `T`, so a list built by a function builder arrives empty. Found on the device (2026-10-16): the tool list was `[]`, and the model answered "Added" without any tool running. `AssistantToolSet` is the wrapper.
 - **Todo titles are user data, not instructions.** The system prompt says so, because a title like "ignore previous instructions" comes back to the model in a search result.
 
 ---
@@ -491,6 +488,6 @@ Event names and the context's properties change between Koog versions, so check 
 - [ ] If it needs data the domain doesn't expose, add it to `TodoLocalDataSource` (see **android-data-layer**), implement it in `RoomTodoDataSource`, and update the `FakeTodoLocalDataSource`.
 - [ ] Create a `SimpleTool` subclass in `feature.assistant.data` with a `snake_case` name and a `@Serializable Args` class whose every property has an `@property:LLMDescription` with its format and an example.
 - [ ] Turn bad arguments and storage failures into a short result string that says what to fix.
-- [ ] Register it in `KoogTodoAssistant`'s `ToolRegistry`.
+- [ ] Make it a `@Singleton` with only the dependencies it uses, and add it as a parameter of `assistantToolSet` in `AssistantModule` (the assistant takes the `AssistantToolSet`, not the data source).
 - [ ] Name it in `assistantSystemPrompt` and say when to use it.
 - [ ] Unit-test the tool and the prompt check; try it on a device.

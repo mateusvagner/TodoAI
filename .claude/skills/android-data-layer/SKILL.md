@@ -168,7 +168,7 @@ abstract class TodoDatabase : RoomDatabase() {
 - **Non-observable DAO functions must be `suspend`.** Observable ones return `Flow` and are not.
 - `LIKE` treats `%` and `_` in the user's query as wildcards. That's fine for a POC. Escape them (`ESCAPE`) if exact matching ever matters.
 - **The database is built in `di`** (`TodoModule`), not here: `Room.databaseBuilder<TodoDatabase>(context, "todoai.db").setDriver(AndroidSQLiteDriver()).build()` (see **android-di-koin**). Room 3 runs on a `SQLiteDriver`; `AndroidSQLiteDriver` uses the platform SQLite and needs no extra native library. `BundledSQLiteDriver` (artifact `androidx.sqlite:sqlite-bundled`) is the alternative when a specific SQLite version is needed.
-- **Verify on the first build:** the exact `androidx.sqlite.driver` import and artifact, whether `exportSchema` is still a `@Database` parameter, and in-memory builder usage in tests. Room 3 is new: check the [Room 3 docs](https://developer.android.com/training/data-storage/room) when something doesn't compile.
+- **Verified 2026-10-16 (emulator, Room 3.0.3, KSP 2.3.12):** `androidx.sqlite.driver.AndroidSQLiteDriver` is on the classpath through `room3-runtime` (no extra artifact); `exportSchema` is still a `@Database` parameter; `Room.inMemoryDatabaseBuilder<T>(context).setDriver(...)` works in `androidTest`. The DI builders must be `internal` when they return or take internal Room types.
 
 ### Migrations
 
@@ -193,7 +193,7 @@ internal fun newTodoEntity(title: String, dueDate: LocalDate) =
 ```kotlin
 // feature.todo.data.RoomTodoDataSource.kt
 @Singleton
-class RoomTodoDataSource(private val dao: TodoDao) : TodoLocalDataSource {
+internal class RoomTodoDataSource(private val dao: TodoDao) : TodoLocalDataSource {
 
     override fun observeTodos(): Flow<Result<List<Todo>, DataError.Local>> =
         dao.observeAll()
@@ -227,7 +227,7 @@ private inline fun <T> localCall(block: () -> T): Result<T, DataError.Local> =
 The `@Singleton` annotation makes Koin create it and bind it to `TodoLocalDataSource`, its one interface (see **android-di-koin**).
 
 - **No dispatcher switching.** Room 3's suspend DAO functions are main-safe. Don't wrap them in `withContext(Dispatchers.IO)`.
-- **Room types stay here.** `TodoDao`, `TodoEntity` and `TodoDatabase` never appear in a `domain` or `presentation` signature.
+- **Room types stay here.** `TodoDao`, `TodoEntity` and `TodoDatabase` never appear in a `domain` or `presentation` signature. They are `internal`, so the compiler enforces it.
 - **Validate before saving, not in the data source.** Title rules live in `core.domain` (`validateTitle`, see **android-error-handling**), and both the Add ViewModel and the assistant's `add_todo` tool call it first.
 
 ---

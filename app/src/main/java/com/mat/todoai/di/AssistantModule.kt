@@ -11,7 +11,11 @@ import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.http.client.ktor.KtorKoogHttpClient
 import ai.koog.prompt.llm.LLMProvider
 import com.mat.todoai.BuildConfig
+import com.mat.todoai.feature.assistant.data.AddTodoTool
 import com.mat.todoai.feature.assistant.data.AssistantLlm
+import com.mat.todoai.feature.assistant.data.AssistantToolSet
+import com.mat.todoai.feature.assistant.data.SearchTodosTool
+import com.mat.todoai.feature.assistant.data.TodoStatsTool
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import org.koin.core.annotation.ComponentScan
@@ -34,6 +38,15 @@ class AssistantModule {
         AssistantProvider.Anthropic -> AssistantLlm(anthropicPromptExecutor(), AnthropicModels.Haiku_4_5)
         AssistantProvider.OpenAi -> AssistantLlm(openAiPromptExecutor(), OpenAIModels.Chat.GPT5Mini)
     }
+
+    // The tools the assistant may call, each built by Koin with only what it needs. The system prompt names
+    // the same three (AssistantSystemPromptTest checks it). Internal: the tool classes are internal.
+    @Singleton
+    internal fun assistantToolSet(
+        addTodo: AddTodoTool,
+        searchTodos: SearchTodosTool,
+        todoStats: TodoStatsTool,
+    ): AssistantToolSet = AssistantToolSet(listOf(addTodo, searchTodos, todoStats))
 
     // Both executors send the same gateway token. GatewayKoogHttpClientFactory takes care of the gateway's quirks.
     private fun anthropicPromptExecutor(): PromptExecutor {

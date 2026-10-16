@@ -14,11 +14,11 @@ Storage is local (Room). The assistant is built with [Koog](https://docs.koog.ai
 
 ## Current state (read this first)
 
-Phases 1 and 2 are built and run on the emulator. Navigation 3 is in: the bottom bar with List, Add and AI, and the AI tab keeps its chat across tab switches and rotation. The List and Add screens are placeholders (one line of text each, no ViewModel). Room and KSP are not built yet, the bottom bar is hidden while the keyboard is up, so the AI input sits above the keyboard (D-040, R-022). Back with the keyboard open closes the keyboard first (R-023). What exists:
+Phases 1 and 2 are built and run on the emulator. Navigation 3 is in: the bottom bar with List, Add and AI, and the AI tab keeps its chat across tab switches and rotation. The List and Add screens are placeholders (one line of text each, no ViewModel). Room 3 and KSP are in: the todo data layer reads and writes Room (D-041 to D-045). The bottom bar is hidden while the keyboard is up, so the AI input sits above the keyboard (D-040, R-022). Back with the keyboard open closes the keyboard first (R-023). What exists:
 
 - **Build**: Kotlin **2.3.20**, AGP 9.4.1 with built-in Kotlin, Compose BOM 2025.12.00, Koin BOM 4.2.2 with the compiler plugin 1.2.1, Koog 1.3.0, Java 17 bytecode, minSdk 33, compileSdk/targetSdk 37, `buildConfig` with the debug-only gateway fields (values from `local.properties`), `INTERNET` permission, `TodoAIApp` with `@KoinApplication`.
 - **Core**: `core.domain` (`Result`, `DataError`, `Todo`, `TodoLocalDataSource`, `TodoError` with `validateTitle`), `core.presentation` (`UiText`, `ObserveAsEvents`, `toUiText()`), `core.ui.theme` (`TodoAITheme`, spacing, radius).
-- **Assistant**: the chat screen with Clear chat, `AssistantViewModel`, and `KoogTodoAssistant` with the three tools (`add_todo`, `search_todos`, `todo_stats`). The tools read and write `InMemoryTodoDataSource`, a temporary store (D-029). `maxIterations = 10`.
+- **Assistant**: the chat screen with Clear chat, `AssistantViewModel`, and `KoogTodoAssistant` with the three tools (`add_todo`, `search_todos`, `todo_stats`). The tools read and write todos through `TodoLocalDataSource`, which `RoomTodoDataSource` implements on Room. `maxIterations = 10`.
 - **Git**: `main`, with the Phase 1 commit 46df2b1. Phase 2 is not committed; commit only when asked.
 - `docs/DEVELOPMENT_LOG.md` holds the timeline, the decisions (`D-nnn`), the checks (`V-nnn`) and the risks (`R-nnn`).
 
@@ -60,7 +60,7 @@ No ktlint/detekt/spotless is configured. Kotlin style is `official` (`gradle.pro
 Checked on the Phase 1 and 2 builds (2026-10-16). The evidence is in `docs/DEVELOPMENT_LOG.md`.
 
 1. **Kotlin ≥ 2.3.20 with the rest.** Done for the Koin compiler plugin, the Compose and serialization plugins and AGP 9.4.1 (V-001). Koog 1.3.0 links and runs on Kotlin 2.3.20 (V-002, partly). KSP 2.3.12 and Room 3 are not in the build yet.
-2. **Room 3.** Not started (V-004). Still to check: the `androidx.room3.*` imports, `Room.databaseBuilder<T>(context, name).setDriver(AndroidSQLiteDriver())`, `@ColumnTypeConverter`, the in-memory builder in tests, and the plugin-generated code.
+2. **Room 3.** Partly (V-004): the `androidx.room3.*` imports, `Room.databaseBuilder<T>(...).setDriver(AndroidSQLiteDriver())`, the in-memory builder and the KSP-generated DAO and database compile, and `RoomTodoDataSourceTest` passes 8 of 8 on the emulator. Still to check: `@ColumnTypeConverter` (not used yet) and that todos survive a restart.
 3. **Koin compiler plugin.** Done (V-003): `@KoinApplication` + `startKoin<TodoAIApp>`, `@KoinViewModel` (import `org.koin.core.annotation`, not the Android one), and the `@Singleton` and `@Module` graph for the assistant and the in-memory store. `SavedStateHandle` is not used yet.
 4. **Koog `AIAgent` with tools on Android.** Done (V-006 partly, V-007): the agent runs three tools through the gateway, and a tool that throws is reported to the model, not a failed run. See `koog-agents` "Spike first".
 5. **Navigation 3.** Partly (V-010): the 1.2.0 and 2.11.0 versions resolve and build, and rotation, tab round trip and Back order pass on the emulator. The bottom bar hides while the keyboard is up, so the AI input sits above it (V-011, D-040). Back with the keyboard open closes the keyboard first (R-023, fixed). Not checked: the ViewModel cleared when a tab is popped.
@@ -100,7 +100,7 @@ Following `android-module-structure`: `core` plus two feature packages, wired in
 - `feature.assistant.domain`: `TodoAssistant`, `ChatTurn`, `MessageError` + `validateMessage`. `feature.assistant.data`: `KoogTodoAssistant`, the tools, the system prompt, `ErrorMapping.kt`. `feature.assistant.presentation`: the chat screen and `AssistantViewModel`, which owns the transcript.
 - `navigation`: the three `NavKey` routes, the saveable tab back stack, `NavDisplay` and the bottom bar. `di`: `CoreModule` (`Clock`), `TodoModule` (Room), `AssistantModule` (the `PromptExecutor`), `GatewayKoogHttpClient.kt`.
 
-Features never depend on each other, and only `navigation` knows every screen. The assistant reaches the todos through `TodoLocalDataSource` in `core.domain`, bound in DI. Screens only render, and the ViewModels hold all state.
+Features never depend on each other, and only `navigation` knows every screen. Each assistant tool gets its own dependencies from DI (the todos through `TodoLocalDataSource` in `core.domain`). The assistant takes only the tool list, an `AssistantToolSet` built by `assistantToolSet` in `AssistantModule`. Koin injects a bare `List` as all definitions of its element type, so the list has to be wrapped. Screens only render, and the ViewModels hold all state.
 
 ## Suggested build order
 

@@ -7,7 +7,7 @@ import java.util.Locale
 
 /**
  * The assistant's instructions. Rebuilt on every request because it contains today's date.
- * It names every tool in todoToolRegistry; a unit test checks that they match.
+ * It names every tool in the assistant's list (`assistantTools` in `AssistantModule`); a unit test checks that they match.
  */
 internal fun assistantSystemPrompt(clock: Clock): String {
     val now = ZonedDateTime.now(clock)

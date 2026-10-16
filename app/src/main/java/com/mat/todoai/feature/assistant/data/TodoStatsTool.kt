@@ -5,9 +5,11 @@ import ai.koog.serialization.typeToken
 import com.mat.todoai.core.domain.Result
 import com.mat.todoai.core.domain.TodoLocalDataSource
 import kotlinx.serialization.Serializable
+import org.koin.core.annotation.Singleton
 import java.time.Clock
 import java.time.LocalDate
 
+@Singleton
 internal class TodoStatsTool(
     private val todos: TodoLocalDataSource,
     private val clock: Clock,

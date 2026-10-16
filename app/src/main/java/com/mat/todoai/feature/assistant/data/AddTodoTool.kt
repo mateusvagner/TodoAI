@@ -7,7 +7,9 @@ import com.mat.todoai.core.domain.Result
 import com.mat.todoai.core.domain.TodoLocalDataSource
 import com.mat.todoai.core.domain.validateTitle
 import kotlinx.serialization.Serializable
+import org.koin.core.annotation.Singleton
 
+@Singleton
 internal class AddTodoTool(
     private val todos: TodoLocalDataSource,
 ) : SimpleTool<AddTodoTool.Args>(

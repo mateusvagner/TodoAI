@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 
-/** In-memory fake that behaves like InMemoryTodoDataSource: same filters, same ordering. */
+/** In-memory fake for ViewModel and tool tests. Same filters and ordering as RoomTodoDataSource (see RoomTodoDataSourceTest). */
 class FakeTodoLocalDataSource : TodoLocalDataSource {
     val todos = mutableListOf<Todo>()
     var shouldFail = false
