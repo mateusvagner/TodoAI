@@ -1,5 +1,6 @@
 package com.mat.todoai.feature.assistant.presentation
 
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -138,9 +139,22 @@ private fun Transcript(state: AssistantState, modifier: Modifier = Modifier) {
     val listState = rememberLazyListState()
     val itemCount = state.messages.size + if (state.isThinking) 1 else 0
 
-    // Keep the newest message in view. This is scrolling, not application state, so it stays in the UI.
-    LaunchedEffect(itemCount) {
-        if (itemCount > 0) listState.animateScrollToItem(itemCount - 1)
+    // Keep the newest message in view, down to its last line. This is scrolling, not application state,
+    // so it stays in the UI.
+    // Keyed on the message count and the thinking flag: when a reply lands the thinking row goes and the
+    // reply comes in, so the item count alone does not change.
+    LaunchedEffect(state.messages.size, state.isThinking) {
+        if (itemCount == 0) return@LaunchedEffect
+        val lastIndex = itemCount - 1
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == lastIndex }) {
+            listState.animateScrollToItem(lastIndex)
+        }
+        // Align the bottom edge of the last item with the bottom of the viewport. Scrolling to its
+        // start alone leaves a long reply cut off under the input row (R-018).
+        listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == lastIndex }?.let { item ->
+            val delta = (item.offset + item.size) - listState.layoutInfo.viewportEndOffset
+            if (delta != 0) listState.animateScrollBy(delta.toFloat())
+        }
     }
 
     LazyColumn(

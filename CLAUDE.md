@@ -14,7 +14,7 @@ Storage is local (Room). The assistant is built with [Koog](https://docs.koog.ai
 
 ## Current state (read this first)
 
-Phases 1 and 2 are built and run on the emulator. Room, KSP, Navigation 3, the bottom bar and the List and Add screens are not built yet. What exists:
+Phases 1 and 2 are built and run on the emulator. Navigation 3 is in: the bottom bar with List, Add and AI, and the AI tab keeps its chat across tab switches and rotation. The List and Add screens are placeholders (one line of text each, no ViewModel). Room and KSP are not built yet, the bottom bar is hidden while the keyboard is up, so the AI input sits above the keyboard (D-040, R-022). Back with the keyboard open closes the keyboard first (R-023). What exists:
 
 - **Build**: Kotlin **2.3.20**, AGP 9.4.1 with built-in Kotlin, Compose BOM 2025.12.00, Koin BOM 4.2.2 with the compiler plugin 1.2.1, Koog 1.3.0, Java 17 bytecode, minSdk 33, compileSdk/targetSdk 37, `buildConfig` with the debug-only gateway fields (values from `local.properties`), `INTERNET` permission, `TodoAIApp` with `@KoinApplication`.
 - **Core**: `core.domain` (`Result`, `DataError`, `Todo`, `TodoLocalDataSource`, `TodoError` with `validateTitle`), `core.presentation` (`UiText`, `ObserveAsEvents`, `toUiText()`), `core.ui.theme` (`TodoAITheme`, spacing, radius).
@@ -63,7 +63,7 @@ Checked on the Phase 1 and 2 builds (2026-10-16). The evidence is in `docs/DEVEL
 2. **Room 3.** Not started (V-004). Still to check: the `androidx.room3.*` imports, `Room.databaseBuilder<T>(context, name).setDriver(AndroidSQLiteDriver())`, `@ColumnTypeConverter`, the in-memory builder in tests, and the plugin-generated code.
 3. **Koin compiler plugin.** Done (V-003): `@KoinApplication` + `startKoin<TodoAIApp>`, `@KoinViewModel` (import `org.koin.core.annotation`, not the Android one), and the `@Singleton` and `@Module` graph for the assistant and the in-memory store. `SavedStateHandle` is not used yet.
 4. **Koog `AIAgent` with tools on Android.** Done (V-006 partly, V-007): the agent runs three tools through the gateway, and a tool that throws is reported to the model, not a failed run. See `koog-agents` "Spike first".
-5. **Navigation 3.** Not started (V-010): rotation, tab round trip, Back, and the keyboard over the bottom bar.
+5. **Navigation 3.** Partly (V-010): the 1.2.0 and 2.11.0 versions resolve and build, and rotation, tab round trip and Back order pass on the emulator. The bottom bar hides while the keyboard is up, so the AI input sits above it (V-011, D-040). Back with the keyboard open closes the keyboard first (R-023, fixed). Not checked: the ViewModel cleared when a tab is popped.
 
 ## Project skills
 

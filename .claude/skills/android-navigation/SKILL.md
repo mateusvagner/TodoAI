@@ -71,14 +71,14 @@ Use the saveable back stack from `rememberNavBackStack`, so the current tab surv
 
 ```kotlin
 // navigation/BackStackExtensions.kt
-fun NavBackStack<NavKey>.switchTo(route: NavKey) {
+fun MutableList<NavKey>.switchTo(route: NavKey) {
     if (lastOrNull() == route) return
     remove(route)       // already visited: move it to the end
     add(route)
 }
 
-fun NavBackStack<NavKey>.goBack() {
-    removeLastOrNull()
+fun MutableList<NavKey>.goBack() {
+    if (size > 1) removeAt(lastIndex)   // the first tab is never popped: Back then leaves the app
 }
 ```
 
@@ -98,9 +98,11 @@ fun TodoAINavigation() {
     val backStack = rememberNavBackStack(TodoListRoute)
     val currentRoute = backStack.last()
 
+    val imeVisible = WindowInsets.isImeVisible   // hide the bar while the keyboard is up (D-040)
+
     Scaffold(
         bottomBar = {
-            NavigationBar {
+            if (!imeVisible) NavigationBar {
                 TopLevelDestination.entries.forEach { destination ->
                     NavigationBarItem(
                         selected = destination.route == currentRoute,
@@ -114,7 +116,7 @@ fun TodoAINavigation() {
     ) { innerPadding ->
         NavDisplay(
             backStack = backStack,
-            onBack = backStack::goBack,
+            onBack = { backStack.goBack() },
             modifier = Modifier
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
@@ -170,3 +172,7 @@ A screen that is not in the bar (a todo's detail, a date picker page) needs the 
 - **Tab round trip:** type a title on Add, go to List and back: the title is still there. Open the AI tab, send a message, go to Add and back: the chat is still there.
 - **Back:** from AI after visiting List, Add, AI, Back goes to Add; from the last tab it leaves the app.
 - **Keyboard:** the chat input and the Add field sit directly above the keyboard, with no gap and no overlap with the bottom bar.
+
+**Device result (2026-10-16, emulator `Pixel_9_35`, Android 15):** tab round trip, rotation and Back order pass (V-010). The keyboard check now passes for the layout: the bar is hidden while the keyboard is up and the AI input sits above it (V-011, D-040). It was **failing** before: the bar stayed between the input and the keyboard (R-022). Back with the keyboard open hides the keyboard first and stays on the tab (R-023, fixed: `onBack` checks `imeVisible` and hides the keyboard with `LocalSoftwareKeyboardController`).
+
+**Gotcha:** `entry<…> { … }` is a member of the `entryProvider` builder. It needs no import; importing it fails to compile.
