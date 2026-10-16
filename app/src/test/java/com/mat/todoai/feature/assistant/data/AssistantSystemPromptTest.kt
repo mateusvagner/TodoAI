@@ -29,6 +29,6 @@ class AssistantSystemPromptTest {
 
     @Test
     fun `the prompt keeps the language rule`() {
-        assertThat(assistantSystemPrompt(clock)).contains("same language as the user's latest message")
+        assertThat(assistantSystemPrompt(clock)).contains("write every reply in the language of the user's latest message")
     }
 }
