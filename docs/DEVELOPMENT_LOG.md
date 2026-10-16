@@ -56,6 +56,40 @@ Status words: **Locked** (the user decided), **Proposed** (Claude's suggestion, 
 
 **Step 8: git.** The repository was missing, so `git init -b main` (D-028). The `conventional-commits` skill was adapted to TodoAI's scopes and breaking-change cases. `.claude/settings.local.json` is ignored (per-user permissions). The first commit is Phase 1. Before staging, the gateway values in `local.properties` were searched for in the staged files: no hits.
 
+### 2026-10-16, session 2 (continued): Phase 2, tools over an in-memory store
+
+**Starting point.** Phase 1 committed as 46df2b1. Brief: three tools (`add_todo`, `search_todos`, `todo_stats`) over a temporary in-memory store, unit tests, device conversation checks against the real gateway, the V-007 throwing-tool check, and the log updated as the work goes.
+
+**What was built.** `InMemoryTodoDataSource` (D-029, temporary). `AddTodoTool`, `SearchTodosTool`, `TodoStatsTool`, `ToolSupport.kt` (`parseIsoDate`, `TodoError.reason()`) and `TodoToolRegistry.kt` (`todoToolRegistry(todos, clock)`). `KoogTodoAssistant` now takes the todos and the clock, sets `maxIterations = 10`, and uses the full system prompt, which names the three tools and today's date (D-030, D-031).
+
+**Errors met and fixed.** The first `SearchTodosTool` draft used types that don't exist (`LocalDate??`, `Optional.NONE`), rewritten with `parseIsoDate`. `AssistantSystemPromptTest` referenced a missing `FakeTodos`; it now uses `FakeTodoLocalDataSource`. The secret scan's `git grep` had its arguments in the wrong order once; rerun with `--cached -F -l -e` gave 0 hits.
+
+**Tests and lint.** `./gradlew :app:testDebugUnitTest`: 56 tests, 0 failures, 0 skipped (counted from the results XML). `./gradlew :app:lintDebug`: 0 errors, 14 warnings, the template and dependency-version notices of R-014 and R-015. Both were rerun after the last code change (the probe removal and the empty-state string).
+
+**Device conversation.** Emulator `Pixel_9_35`, one chat session, one process, so the store held only what this session added. Each reply was checked against the expected store state, with today as Friday 2026-10-16:
+
+| # | Message | Reply (short) | Check |
+|---|---|---|---|
+| 1 | add buy milk tomorrow | Done. "buy milk" is due 2026-10-17 | correct |
+| 2 | add call the dentist next Friday | Done. "call the dentist" is due 2026-10-23 | correct: the Friday after today |
+| 3 | what do I have this week? | only buy milk | correct: the dentist is next week |
+| 4 | how many are overdue? | none | correct |
+| 5 | give me a summary of my list | 2 open, both within 7 days, both listed | correct |
+| 6 | add pay rent | asks "When should 'pay rent' be due?", nothing saved | correct (R-011) |
+| 7 | add x for 31 February | refuses, asks for a valid date | correct: the tool's message reached the model |
+| 8 | what can you help me with? | capability list, no tool call | correct. The bubble reads "what can yo": adb typing dropped the last characters, not checked as an app bug |
+| 9 | how many todos do I have in total? | "You have 2 todos total, ..." | matches the store; the rest of the reply was not read |
+
+Tool calls were not read from the logs, so which tool ran for each reply is inferred from the replies (V-006). Latency was not measured; each reply appeared within the 14–18 s wait used for the screenshots.
+
+**V-007 check.** A temporary tool `probe_failure` whose `execute` throws `IllegalStateException`. Asked to "call the probe_failure tool now", the run did not fail: the reply said the tool failed with the error, and logcat shows the exception logged once. The probe file and its registration were removed, then the app was rebuilt, tested, linted and relaunched.
+
+**Other finding.** The empty-state text still said the tools were "not connected yet", the Phase 1 wording. Changed in `strings.xml`; the device shows the new text.
+
+**Not done or not verified.** The last bubble of a long reply stays clipped under the input row until the user scrolls (R-018, not fixed). Airplane mode, rotation and the keyboard gap are still open (V-011). Replies were checked on one day only (R-020).
+
+**Next.** Room replaces `InMemoryTodoDataSource` (V-004, R-019), then the List and Add screens, then Navigation 3.
+
 ---
 
 ## Decisions
@@ -90,6 +124,9 @@ Status words: **Locked** (the user decided), **Proposed** (Claude's suggestion, 
 | D-027 | **The reply language follows the user's latest message.** The first prompt said "in the user's language", and the assistant answered in Portuguese to English messages (device check, user report). The prompt now says "same language as the user's latest message, even if the time zone or the app suggests another language". | Proposed | Found by the user on the emulator. The time zone (America/Sao_Paulo) probably pulled the model towards Portuguese. Unit test checks the wording. A device re-check is still the user's. | `AssistantSystemPrompt.kt` |
 | D-026 | **Send icon** is a vector drawable (`ic_send.xml`), not `material-icons-extended`. The template's unused icons (`ic_home`, `ic_favorite`, `ic_account_box`) were deleted with `AppDestinations`. | Proposed | Per the brief and the `android-compose-ui` skill. | `res/drawable` |
 | D-028 | **Git repository on `main`**, started in session 2. Each phase is committed when it works, with the `conventional-commits` skill (adapted to TodoAI scopes). `.claude/settings.local.json` is ignored. | Proposed | The user asked to save progress. Alternative: no version control until Phase 2. Commits are made only when asked. | `.gitignore`, `.claude/skills/conventional-commits` |
+| D-029 | **`InMemoryTodoDataSource` is a temporary `TodoLocalDataSource`**: a singleton over a `MutableStateFlow` with ids from an `AtomicLong`. | Temporary | Lets the tools and the agent run before Room. Room replaces it by changing one binding (V-004). Lost on process death and on each install (R-019). | `feature/todo/data/InMemoryTodoDataSource.kt` |
+| D-030 | **Tools are registered in one place**: `todoToolRegistry(todos, clock)`, and the system prompt names the same three (a unit test checks the two lists match). The agent has `maxIterations = 10`. | Proposed | One list to change when a tool is added. Ten iterations allow several tool calls in one reply without a loop running on. The number is a guess; it was not measured. | `TodoToolRegistry.kt`, `AssistantSystemPromptTest`, `KoogTodoAssistant` |
+| D-031 | **Tool results are short strings written for the model.** A bad date, an empty title, a backwards date range or a storage failure each come back as a "Not added: …" or "could not be read" message, never as an exception (extends D-011). The search returns at most 50 lines and says how many it left out. | Proposed | The model can correct itself or report the failure. The wording is part of the contract: the system prompt only lets the assistant say "added" when the tool says so. | `AddTodoTool.kt`, `SearchTodosTool.kt`, `TodoStatsTool.kt` |
 
 ---
 
@@ -104,16 +141,16 @@ Nothing below has been run in TodoAI yet. Claims marked "from CanvaAI" were veri
 | V-003 | Koin plugin APIs as written in `android-di-koin`: `@KoinApplication` + `startKoin<TodoAIApp>` from `org.koin.plugin.module.dsl`, `@Configuration` root modules with `@ComponentScan`, auto-binding to a single interface, `@Singleton` function builders, `@KoinViewModel` with a `SavedStateHandle` parameter. | Verified (Phase 1 scope) | 2026-10-16: the plugin compiles the graph with no `[KOIN-…]` errors and writes its output (`org/koin/plugin`). `@KoinApplication` + `startKoin<TodoAIApp>` runs, and `AssistantRoot` gets `AssistantViewModel` through `koinViewModel()` on the emulator: the app launched with no crash. `@KoinViewModel` needs `org.koin.core.annotation.KoinViewModel` (the `org.koin.android.annotation` import does not work). `SavedStateHandle` not used yet. |
 | V-004 | Room 3 APIs as written in `android-data-layer`: `androidx.room3.*`, `Room.databaseBuilder<T>(context, name).setDriver(AndroidSQLiteDriver())`, `@ColumnTypeConverter`, a `Flow`-returning DAO query, the in-memory builder in tests, and KSP 2.3.12 compatibility. | Open | Room is not in the chat-first spike. |
 | V-005 | A plain no-tools `AIAgent(...).run(...)` works on Android through the gateway at Koog 1.3.0. | Verified (user test) | 2026-10-16: the user tested Phase 1 on the emulator and reported the replies working. Reply language fixed in D-027. Claude did not run this call; the user's test is the evidence. |
-| V-006 | `AIAgent` **with** `ToolRegistry { tool(...) }` and `maxIterations` compiles and runs on Android at Koog 1.3.0, and the gateway accepts the tool-use request. | Open | The riskiest unverified piece. Taken from the Koog docs. |
-| V-007 | Does a tool that **throws** fail the whole run, or is it reported to the model as a failed call? | Open | Decides whether D-011 is needed or only a safety net. |
+| V-006 | `AIAgent` **with** `ToolRegistry { tool(...) }` and `maxIterations` compiles and runs on Android at Koog 1.3.0, and the gateway accepts the tool-use request. | Partly | 2026-10-16, emulator: `AIAgent` with `ToolRegistry` runs on Android through the gateway. Across the nine device messages, replies match the store for adds (`add_todo`), searches and the stats summary. The calls themselves were not read from the logs, so which tool ran is inferred from the replies. |
+| V-007 | Does a tool that **throws** fail the whole run, or is it reported to the model as a failed call? | Verified | 2026-10-16, emulator: a temporary probe tool that throws `IllegalStateException` did not fail the run. Koog reported the error to the model, which told the user: "The probe_failure tool failed with the error: probe failure on purpose!". Logcat shows the exception logged once. One tool, one run: a tool that fails repeatedly, or a model that retries, was not tested. The probe was removed afterwards. D-011 stays as the defence. |
 | V-008 | Koog's `ChatMemory` (`ai.koog:agents-features-memory`) is published for Android and works. | Open | An alternative to D-009, not needed for the spike. |
-| V-009 | `ai.koog:agents-test` (`getMockExecutor`, `mockLLMAnswer`, `mockTool`) resolves in an Android unit-test classpath. | Open | Until then, tools are tested directly and the agent on a device. |
+| V-009 | `ai.koog:agents-test` (`getMockExecutor`, `mockLLMAnswer`, `mockTool`) resolves in an Android unit-test classpath. | Open | Not used in Phase 2: tools are tested directly and the agent on a device. 2026-10-16: no check run. |
 | V-010 | Navigation 3: versions 1.2.0 and `lifecycle-viewmodel-navigation3` 2.11.0 exist and are stable, and the saveable tab back stack behaves as described (rotation, tab round trip, Back order, ViewModel cleared when a tab is popped). | Open | See `android-navigation` "Checks". |
 | V-011 | With the bottom bar and edge-to-edge, the input sits directly above the keyboard with no gap (Scaffold padding consumed once, then `imePadding()`). | Open | Phase 1 has no bottom bar. The chat screen's keyboard gap is the user's device check. |
 | V-012 | The date picker conversion is right on both sides of UTC (no off-by-one day). | Open | Needs a test at a UTC−N time zone. |
 | V-013 | A release build (R8) with Koog works, and what keep rules it needs. | Open | Release has no gateway settings, so it only matters once a proxy exists. |
 | V-014 | `kotlinx-coroutines-test` pinned to the coroutines version the app resolves. | Verified | 2026-10-16: `./gradlew :app:dependencies --configuration debugRuntimeClasspath` resolves `kotlinx-coroutines-core` to 1.10.2 (Koog's 1.9.0 is upgraded to it). `kotlinx-coroutines-test` is pinned to 1.10.2, and the unit tests run on it. |
-| V-015 | Defaulted `Args` properties become optional parameters in a Koog tool descriptor. | Open | From CanvaAI for its own tools. |
+| V-015 | Defaulted `Args` properties become optional parameters in a Koog tool descriptor. | Partly | 2026-10-16: `search_todos` takes optional `query`, `from` and `to`, and the device replies to "what do I have this week?" and the summary request came back right. The tool descriptor was not read, so the model seeing the arguments as optional is inferred. |
 | V-016 | The Compose BOM in the template (2025.12.00) is compatible with the Material 3 date picker API and Navigation 3 1.2.0. | Partly | 2026-10-16: the Compose BOM 2025.12.00 builds with Material 3 for the chat screen (`TopAppBar`, `OutlinedTextField`, `Surface`, `surfaceContainerHigh`). The date picker and Navigation 3 are not in this slice. |
 
 ---
@@ -139,6 +176,9 @@ Nothing below has been run in TodoAI yet. Claims marked "from CanvaAI" were veri
 | R-015 | Newer versions exist: Kotlin and the Compose and serialization plugins 2.4.21, Compose BOM 2026.09.00, coroutines-test 1.11.0, Gradle 9.8.1. Kept at the versions above. | Accepted | Upgrading is its own step: check the Koin plugin and Koog against each. |
 | R-016 | The chat screen has no unit test for `KoogTodoAssistant.reply` itself: `BuildConfig` decides `NOT_CONFIGURED`, and the agent needs a real executor. Only the functions around it are tested. | Accepted | Per `android-testing`. Checked on a device instead. |
 | R-017 | `KoogTodoAssistant` depends on `BuildConfig` directly, so a debug build with an empty `local.properties` answers `NOT_CONFIGURED`. | Accepted | By design (D-014). |
+| R-018 | **The last bubble of a long reply stays clipped under the input row** until the user scrolls. Auto-scroll brings the start of the new reply into view, not its end (seen with the summary reply, 2026-10-16). | Open | Fix: scroll to the end after the reply lands, or add bottom padding to the transcript. Found on the device, not fixed in Phase 2. |
+| R-019 | **Todos in the in-memory store are lost** on process death and on each `installDebug`, which restarts the app. A chat cannot refer back to todos from an earlier run. | Accepted (temporary) | D-029. Gone when Room replaces the store (V-004). |
+| R-020 | The date answers ("this week", "next Friday", "overdue") were checked on one day only, Friday 2026-10-16, in one time zone (America/Sao_Paulo). | Open | Repeat on another day, and at a date boundary (Sunday to Monday), before trusting "this week". |
 
 ---
 
