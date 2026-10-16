@@ -90,6 +90,42 @@ Tool calls were not read from the logs, so which tool ran for each reply is infe
 
 **Next.** Room replaces `InMemoryTodoDataSource` (V-004, R-019), then the List and Add screens, then Navigation 3.
 
+### 2026-10-16, session 2 (continued): a second provider, OpenAI
+
+**Change.** A second prompt executor for OpenAI, through the same AI gateway and the same token (`ANTHROPIC_AUTH_TOKEN`; no new key). `AssistantLlm` (`feature/assistant/data`) wraps the executor and the model, and `KoogTodoAssistant` receives one `AssistantLlm` without naming a provider. `AssistantModule` keeps both providers and builds the one named by `private val provider` (D-032). Anthropic stays. The provider is set to Anthropic in the code.
+
+**Build.** `assembleDebug`, `testDebugUnitTest` (56 pass, 0 fail) and `lintDebug` (0 errors, 14 warnings). The Koin plugin compiled the graph with no errors.
+
+**Device, the same message on both providers: "add buy milk tomorrow".**
+- OpenAI (GPT-4o-mini through the gateway): the tool ran and the todo was added for 17 October. The reply came back in Portuguese: "Adicionei "buy milk", com vencimento em 17 de outubro de 2026." This breaks the reply-language rule (D-027). Open as R-021.
+- Anthropic (Haiku 4.5): the tool ran and the reply was in English: "Done! I've added "buy milk" to your list for tomorrow, October 17th."
+
+Typing after a relaunch twice did not reach the field. Retried, with a screenshot checked before sending. Not an app fault found.
+
+**Not done.** The provider is a compile-time choice (one line in `AssistantModule`). A switch on the screen would need a setting and was not built. The OpenAI language fix is not made: the prompt or the model choice has to change for both providers, then be re-tested.
+
+**Next.** Decide the OpenAI language fix (R-021), then Room (V-004, R-019).
+
+### 2026-10-16, session 2 (continued): fixing the OpenAI reply language
+
+**Change.** The system prompt's language rule now has its own paragraph near the top, with an example, and the zone ID in the prompt is replaced by the UTC offset (D-035). The unit test checks the new wording. The OpenAI model moved from GPT-4o-mini to GPT-5 Mini (D-034).
+
+**Build.** `assembleDebug`, `testDebugUnitTest` (56 pass, 0 fail) and `lintDebug` (0 errors, 14 warnings), before and after the provider was set back.
+
+**Device, same message "add buy milk tomorrow", same prompt:**
+- GPT-4o-mini (with the old prompt): Portuguese reply. Still Portuguese with the stronger prompt.
+- GPT-4.1 mini: no reply within 28 s on the thinking indicator. The model is not on the user's list, and no error line appeared in logcat. Not investigated further.
+- GPT-5 Mini: English reply to the English message ("Added: buy milk — 2026-10-17"). Portuguese message "adicione leite amanhã" got a Portuguese reply ("Adicionado: elite — 2026-10-17"). adb dropped the "l" when typing, which explains "elite"; the reply matches what the app received.
+- Anthropic (Haiku 4.5), with the new prompt: English reply, correct date ("Done. "buy milk" is due tomorrow, 2026-10-17.").
+
+**Not separated.** The stronger prompt alone did not fix GPT-4o-mini, and the model change alone was not tested with the old prompt. What fixed GPT-5 Mini is therefore the model plus the prompt together.
+
+**Next.** Room (V-004, R-019).
+
+### 2026-10-16, session 2 (continued): decisions on the provider and the prompt
+
+The app is left with the provider set to Anthropic, as the user asked.
+
 ---
 
 ## Decisions
@@ -127,6 +163,10 @@ Tool calls were not read from the logs, so which tool ran for each reply is infe
 | D-029 | **`InMemoryTodoDataSource` is a temporary `TodoLocalDataSource`**: a singleton over a `MutableStateFlow` with ids from an `AtomicLong`. | Temporary | Lets the tools and the agent run before Room. Room replaces it by changing one binding (V-004). Lost on process death and on each install (R-019). | `feature/todo/data/InMemoryTodoDataSource.kt` |
 | D-030 | **Tools are registered in one place**: `todoToolRegistry(todos, clock)`, and the system prompt names the same three (a unit test checks the two lists match). The agent has `maxIterations = 10`. | Proposed | One list to change when a tool is added. Ten iterations allow several tool calls in one reply without a loop running on. The number is a guess; it was not measured. | `TodoToolRegistry.kt`, `AssistantSystemPromptTest`, `KoogTodoAssistant` |
 | D-031 | **Tool results are short strings written for the model.** A bad date, an empty title, a backwards date range or a storage failure each come back as a "Not added: …" or "could not be read" message, never as an exception (extends D-011). The search returns at most 50 lines and says how many it left out. | Proposed | The model can correct itself or report the failure. The wording is part of the contract: the system prompt only lets the assistant say "added" when the tool says so. | `AddTodoTool.kt`, `SearchTodosTool.kt`, `TodoStatsTool.kt` |
+| D-032 | **The assistant wraps a model and its executor in `AssistantLlm`.** The agent takes it and never names a provider. `AssistantModule` holds both providers (`anthropicPromptExecutor`, `openAiPromptExecutor`) and builds one, chosen by `AssistantProvider`. | Proposed | Lets the model change without changing the agent (the user's request, to show Koog's model wrapping). A switch on the screen is not built; the choice is one line in DI. | `feature/assistant/data/AssistantLlm.kt`, `di/AssistantModule.kt` |
+| D-033 | **OpenAI uses the same gateway base URL and token as Anthropic**: `OpenAILLMClient` with `OpenAIClientSettings(baseUrl = ANTHROPIC_BASE_URL)` and `GatewayKoogHttpClientFactory`. Model: `OpenAIModels.Chat.GPT4oMini`. | Proposed (model superseded by D-034) | The user asked for the same token. It works through the gateway (V-017). GPT-4o-mini is Koog 1.3.0's cheap "Fast" model with tool support; chosen without measuring, and other models were not tried. | `di/AssistantModule.kt` |
+| D-034 | **OpenAI model: GPT-5 Mini** (`OpenAIModels.Chat.GPT5Mini`), replacing GPT-4o-mini from D-033. | Proposed | GPT-4o-mini replied in Portuguese to an English message under the same prompt. GPT-4.1 mini did not return within 28 s and is not on the user's list. GPT-5 Mini replied in the message's language, in both directions (one message each). The user's list includes it. | `di/AssistantModule.kt` |
+| D-035 | **The system prompt states the reply language first, and gives the UTC offset instead of the zone ID.** The language rule has its own paragraph with an example. | Proposed | The zone ID `America/Sao_Paulo` pulls the model towards Portuguese. The stronger wording alone did not fix GPT-4o-mini; with GPT-5 Mini it works. The two changes were not tested separately. | `feature/assistant/data/AssistantSystemPrompt.kt` |
 
 ---
 
@@ -152,6 +192,7 @@ Nothing below has been run in TodoAI yet. Claims marked "from CanvaAI" were veri
 | V-014 | `kotlinx-coroutines-test` pinned to the coroutines version the app resolves. | Verified | 2026-10-16: `./gradlew :app:dependencies --configuration debugRuntimeClasspath` resolves `kotlinx-coroutines-core` to 1.10.2 (Koog's 1.9.0 is upgraded to it). `kotlinx-coroutines-test` is pinned to 1.10.2, and the unit tests run on it. |
 | V-015 | Defaulted `Args` properties become optional parameters in a Koog tool descriptor. | Partly | 2026-10-16: `search_todos` takes optional `query`, `from` and `to`, and the device replies to "what do I have this week?" and the summary request came back right. The tool descriptor was not read, so the model seeing the arguments as optional is inferred. |
 | V-016 | The Compose BOM in the template (2025.12.00) is compatible with the Material 3 date picker API and Navigation 3 1.2.0. | Partly | 2026-10-16: the Compose BOM 2025.12.00 builds with Material 3 for the chat screen (`TopAppBar`, `OutlinedTextField`, `Surface`, `surfaceContainerHigh`). The date picker and Navigation 3 are not in this slice. |
+| V-017 | Koog's `OpenAILLMClient` works on Android through the same AI gateway and token, with tool calls. | Verified (device) | 2026-10-16, emulator: the gateway answered an OpenAI tool-use request (GPT-4o-mini) and the todo was added for 17 October. One message tested. Tested on GPT-4o-mini (Portuguese reply, see R-021) and GPT-5 Mini (correct, both languages). GPT-4.1 mini did not answer in 28 s. |
 
 ---
 
@@ -179,6 +220,7 @@ Nothing below has been run in TodoAI yet. Claims marked "from CanvaAI" were veri
 | R-018 | **The last bubble of a long reply stays clipped under the input row** until the user scrolls. Auto-scroll brings the start of the new reply into view, not its end (seen with the summary reply, 2026-10-16). | Open | Fix: scroll to the end after the reply lands, or add bottom padding to the transcript. Found on the device, not fixed in Phase 2. |
 | R-019 | **Todos in the in-memory store are lost** on process death and on each `installDebug`, which restarts the app. A chat cannot refer back to todos from an earlier run. | Accepted (temporary) | D-029. Gone when Room replaces the store (V-004). |
 | R-020 | The date answers ("this week", "next Friday", "overdue") were checked on one day only, Friday 2026-10-16, in one time zone (America/Sao_Paulo). | Open | Repeat on another day, and at a date boundary (Sunday to Monday), before trusting "this week". |
+| R-021 | **The reply-language rule (D-027) fails on OpenAI.** With the same prompt, "add buy milk tomorrow" got a Portuguese reply from GPT-4o-mini and an English reply from Haiku 4.5 (2026-10-16, device). | Fixed for GPT-5 Mini | 2026-10-16: GPT-5 Mini with the new prompt replies in the message's language (English and Portuguese). GPT-4o-mini still replied in Portuguese to English after the stronger prompt, so it is not used. Anthropic re-tested: English reply. One message per language only: repeat on more messages before relying on it. |
 
 ---
 
