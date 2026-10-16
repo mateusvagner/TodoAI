@@ -2,7 +2,8 @@ package com.mat.todoai.feature.assistant.data
 
 import assertk.assertThat
 import assertk.assertions.contains
-import assertk.assertions.doesNotContain
+import assertk.assertions.isEqualTo
+import com.mat.todoai.feature.todo.FakeTodoLocalDataSource
 import org.junit.Test
 import java.time.Clock
 import java.time.Instant
@@ -14,19 +15,20 @@ class AssistantSystemPromptTest {
 
     @Test
     fun `the prompt carries today's date and weekday`() {
-        val prompt = assistantSystemPrompt(clock)
-
-        assertThat(prompt).contains("Today is 2026-10-16 (Friday)")
+        assertThat(assistantSystemPrompt(clock)).contains("Today is 2026-10-16 (Friday)")
     }
 
     @Test
-    fun `phase 1 names no tool, because none is registered`() {
+    fun `the prompt names every registered tool`() {
         val prompt = assistantSystemPrompt(clock)
 
-        assertThat(prompt).contains("not connected")
-        assertThat(prompt).contains("same language as the user's latest message")
-        assertThat(prompt).doesNotContain("add_todo")
-        assertThat(prompt).doesNotContain("search_todos")
-        assertThat(prompt).doesNotContain("todo_stats")
+        val names = todoToolRegistry(FakeTodoLocalDataSource(), clock).tools.map { it.name }
+        assertThat(names.toSet()).isEqualTo(setOf("add_todo", "search_todos", "todo_stats"))
+        names.forEach { assertThat(prompt).contains(it) }
+    }
+
+    @Test
+    fun `the prompt keeps the language rule`() {
+        assertThat(assistantSystemPrompt(clock)).contains("same language as the user's latest message")
     }
 }

@@ -8,7 +8,7 @@
     <string name="assistant_thinking">Assistant is thinking</string>
     <string name="assistant_you">You</string>
     <string name="assistant_assistant">Assistant</string>
-    <string name="assistant_empty">Ask the assistant something. Its tools for reading and changing your list are not connected yet, so it cannot see your todos.</string>
+    <string name="assistant_empty">Ask the assistant something. It can add todos, search them and count them.</string>
 
     <string name="error_no_internet">No internet connection</string>
     <string name="error_request_timeout">The request timed out</string>
