@@ -2,11 +2,16 @@ package com.mat.todoai.di
 
 import ai.koog.prompt.executor.clients.anthropic.AnthropicClientSettings
 import ai.koog.prompt.executor.clients.anthropic.AnthropicLLMClient
+import ai.koog.prompt.executor.clients.anthropic.AnthropicModels
+import ai.koog.prompt.executor.clients.openai.OpenAIClientSettings
+import ai.koog.prompt.executor.clients.openai.OpenAILLMClient
+import ai.koog.prompt.executor.clients.openai.OpenAIModels
 import ai.koog.prompt.executor.llms.MultiLLMPromptExecutor
 import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.http.client.ktor.KtorKoogHttpClient
 import ai.koog.prompt.llm.LLMProvider
 import com.mat.todoai.BuildConfig
+import com.mat.todoai.feature.assistant.data.AssistantLlm
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import org.koin.core.annotation.ComponentScan
@@ -14,15 +19,24 @@ import org.koin.core.annotation.Configuration
 import org.koin.core.annotation.Module
 import org.koin.core.annotation.Singleton
 
+enum class AssistantProvider { Anthropic, OpenAi }
+
 @Module
 @Configuration
 @ComponentScan("com.mat.todoai.feature.assistant")
 class AssistantModule {
 
-    // One shared LLM client for every agent. The gateway needs a Bearer token and a filtered SSE stream,
-    // which GatewayKoogHttpClientFactory takes care of.
+    // The provider the assistant wraps. Change this line to switch; the agent code does not change.
+    private val provider = AssistantProvider.Anthropic
+
     @Singleton
-    fun promptExecutor(): PromptExecutor {
+    fun assistantLlm(): AssistantLlm = when (provider) {
+        AssistantProvider.Anthropic -> AssistantLlm(anthropicPromptExecutor(), AnthropicModels.Haiku_4_5)
+        AssistantProvider.OpenAi -> AssistantLlm(openAiPromptExecutor(), OpenAIModels.Chat.GPT5Mini)
+    }
+
+    // Both executors send the same gateway token. GatewayKoogHttpClientFactory takes care of the gateway's quirks.
+    private fun anthropicPromptExecutor(): PromptExecutor {
         val client = AnthropicLLMClient(
             apiKey = BuildConfig.ANTHROPIC_AUTH_TOKEN,
             settings = AnthropicClientSettings(baseUrl = BuildConfig.ANTHROPIC_BASE_URL),
@@ -32,5 +46,17 @@ class AssistantModule {
             ),
         )
         return MultiLLMPromptExecutor(mapOf(LLMProvider.Anthropic to client))
+    }
+
+    private fun openAiPromptExecutor(): PromptExecutor {
+        val client = OpenAILLMClient(
+            apiKey = BuildConfig.ANTHROPIC_AUTH_TOKEN,
+            settings = OpenAIClientSettings(baseUrl = BuildConfig.ANTHROPIC_BASE_URL),
+            httpClientFactory = GatewayKoogHttpClientFactory(
+                delegate = KtorKoogHttpClient.Factory(HttpClient(OkHttp)),
+                token = BuildConfig.ANTHROPIC_AUTH_TOKEN,
+            ),
+        )
+        return MultiLLMPromptExecutor(mapOf(LLMProvider.OpenAI to client))
     }
 }

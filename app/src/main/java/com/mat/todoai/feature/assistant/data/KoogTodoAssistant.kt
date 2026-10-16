@@ -1,8 +1,6 @@
 package com.mat.todoai.feature.assistant.data
 
 import ai.koog.agents.core.agent.AIAgent
-import ai.koog.prompt.executor.clients.anthropic.AnthropicModels
-import ai.koog.prompt.executor.model.PromptExecutor
 import com.mat.todoai.BuildConfig
 import com.mat.todoai.core.domain.DataError
 import com.mat.todoai.core.domain.Result
@@ -15,7 +13,7 @@ import kotlin.coroutines.cancellation.CancellationException
 
 @Singleton
 class KoogTodoAssistant(
-    private val promptExecutor: PromptExecutor,
+    private val llm: AssistantLlm,
     private val todos: TodoLocalDataSource,
     private val clock: Clock,
 ) : TodoAssistant {
@@ -24,8 +22,8 @@ class KoogTodoAssistant(
         if (BuildConfig.ANTHROPIC_AUTH_TOKEN.isBlank()) return Result.Error(DataError.Agent.NOT_CONFIGURED)
 
         val agent = AIAgent(
-            promptExecutor = promptExecutor,
-            llmModel = AnthropicModels.Haiku_4_5,
+            promptExecutor = llm.promptExecutor,
+            llmModel = llm.model,
             toolRegistry = todoToolRegistry(todos, clock),
             systemPrompt = assistantSystemPrompt(clock),
             maxIterations = MAX_ITERATIONS,

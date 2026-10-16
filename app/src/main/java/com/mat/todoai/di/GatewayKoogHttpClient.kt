@@ -7,9 +7,9 @@ import kotlinx.serialization.json.Json
 import kotlin.reflect.KClass
 
 /**
- * The AI gateway differs from api.anthropic.com in two ways, and AnthropicLLMClient handles neither:
- * it only accepts `Authorization: Bearer`, and it ends every SSE stream with `data: [DONE]`.
- * This is the only place that knows about the gateway's quirks.
+ * The AI gateway differs from the provider APIs in two ways, and neither AnthropicLLMClient nor
+ * OpenAILLMClient handles them: it only accepts `Authorization: Bearer`, and it ends every SSE stream
+ * with `data: [DONE]`. Both clients use this factory. This is the only place that knows about the gateway's quirks.
  */
 internal class GatewayKoogHttpClientFactory(
     private val delegate: KoogHttpClient.Factory,
