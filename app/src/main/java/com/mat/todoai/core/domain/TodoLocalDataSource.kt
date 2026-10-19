@@ -18,4 +18,7 @@ interface TodoLocalDataSource {
     suspend fun searchTodos(query: String?, from: LocalDate?, to: LocalDate?): Result<List<Todo>, DataError.Local>
 
     suspend fun setDone(id: Long, isDone: Boolean): EmptyResult<DataError.Local>
+
+    /** Removes the todo with [id]. Nothing happens if it does not exist. */
+    suspend fun deleteTodo(id: Long): EmptyResult<DataError.Local>
 }

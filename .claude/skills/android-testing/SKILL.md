@@ -200,6 +200,11 @@ class FakeTodoLocalDataSource : TodoLocalDataSource {
         return Result.Success(Unit)
     }
 
+    override suspend fun deleteTodo(id: Long): EmptyResult<DataError.Local> {
+        todos.removeAll { it.id == id }
+        return Result.Success(Unit)
+    }
+
     private fun snapshot(): Result<List<Todo>, DataError.Local> =
         if (shouldFail) Result.Error(DataError.Local.UNKNOWN)
         else Result.Success(todos.sortedWith(compareBy({ it.dueDate }, { it.id })))

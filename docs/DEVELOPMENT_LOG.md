@@ -193,6 +193,33 @@ The app is left with the provider set to Anthropic, as the user asked.
 
 **Status.** R-011 is fixed for the cause found here (the model had no tools). V-004 is verified for the on-disk file and restart. V-006 is verified: tool calls run on the device.
 
+### 2026-10-19: the List screen
+
+**What was done.** The List tab is built: a header with the open and done counts, a card per todo with a done button, the title and due date, an "Overdue" badge when a todo is past its date and still open, and a delete button. An empty state and an error state. `TodoListViewModel` maps `observeTodos()` to `TodoListState` with `stateIn`, and its actions call `setDone` and the new `deleteTodo`. Room re-emits after each write, so the list updates itself. The atoms are `TodoCard`, `TodoDoneButton`, `TodoTexts`, `OverdueBadge` and `TodoDeleteButton` in `TodoCard.kt`, and `ListHeader`, `TodoList`, `EmptyTodos` and `CenteredMessage` in `TodoListScreen.kt`. The `PlaceholderText` stays for the Add tab. The old `ListScreen.kt` is removed.
+
+**Data layer.** `TodoLocalDataSource.deleteTodo(id)` is new, with a `DELETE` query in `TodoDao` and `RoomTodoDataSource`, and the fake gets it too.
+
+**Checks.** Unit tests pass (V-018). The Room tests pass on the emulator (V-019). On the emulator with five seeded rows, the screen was checked by screenshot and by taps: the done toggle and delete both work and the counts update (V-020). The seed was written into the app's database through `run-as`, because the device has no `sqlite3`.
+
+**Next.** The Add screen, then a dark-theme and large-font check (V-021), and an undo for delete if it is wanted (R-026).
+
+
+### 2026-10-19: assistant tools for completing and deleting
+
+**What was done.** The user asked whether the assistant could mark a todo done or delete one. It could not: it had three tools. Added `complete_todo(id)` and `delete_todo(id)`, both `SimpleTool`s built by Koin with only `TodoLocalDataSource`, using the existing `setDone` and `deleteTodo`. A shared `findTodo` in `ToolSupport.kt` checks the id first, so the tools say "No todo #n" instead of pretending. The tool set, the system prompt and `AssistantSystemPromptTest` now name all five tools.
+
+**Checks.** Unit tests for both tools (done, already done, unknown id, read failure, delete keeps the others) and the full unit suite pass: 16 classes, 0 failures.
+
+### 2026-10-19: the assistant completes and deletes on the device
+
+**Found.** With Haiku 4.5, asking to mark a todo done ran `search_todos` and then stopped with "Now I'll mark it as done." (twice, with and without a prompt rule telling it to finish in the same reply). No `complete_todo` call. The tools were in the installed build (the dex contains them).
+
+**Change.** `AssistantModule` now uses GPT-5 Mini (`AssistantProvider.OpenAi`). The prompt rule "finish the job in the same reply" stays, and `AssistantSystemPromptTest` checks it.
+
+**Device checks (Pixel 9 emulator).** Add: "Call the dentist" created. Mark done: `search_todos` then `complete_todo` with id 3, and the database shows it done. Delete: `search_todos` then `delete_todo` with id 3, and the row is gone. The replies were "\"Call the dentist\" marked done." and "\"Call the dentist\" deleted."
+
+**Not checked.** The Haiku behaviour is not fixed: it may come back if the provider changes again. A tool-use check in the agent loop would make it robust across models (not done).
+
 ## Decisions
 
 | Id | Decision | Status | Why / alternatives | Written in |
@@ -246,6 +273,11 @@ The app is left with the provider set to Anthropic, as the user asked.
 | D-046 | **Each tool is a Koin singleton, and the assistant takes the tool list.** `AddTodoTool`, `SearchTodosTool` and `TodoStatsTool` each declare only their own dependencies. `AssistantModule.assistantTools(...)` builds the list (now `assistantToolSet`, see D-047). `KoogTodoAssistant` depends on that list and `Clock`, not on `TodoLocalDataSource`. `todoToolRegistry` is deleted. | Proposed | The assistant depends on what it does, not on the store. A new tool is a class plus one parameter in `assistantTools`. The alternative (a hand-built registry) grows the assistant's constructor with every tool's dependency. | `feature/assistant/data/*Tool.kt`, `KoogTodoAssistant.kt`, `di/AssistantModule.kt` |
 
 ---
+| D-048 | **The list can mark a todo done and delete it.** The done control is an icon button, and delete is an icon button on each card. | Locked | The user asked for both. This settles the CLAUDE.md open question "Complete and delete todos" (the proposal there was done only). | `feature/todo/presentation/TodoCard.kt`, `TodoListViewModel.kt`, `TodoLocalDataSource.deleteTodo` |
+| D-049 | **Delete happens at once, with no confirmation and no undo.** | Proposed | Keeps the card simple. The alternative is an Undo snackbar, which needs a restore that keeps the id, a new data-layer call. | `TodoListViewModel.kt` |
+| D-050 | **`TodoUi` decides "overdue" and formats the date**; the composables only render it. | Proposed | The rule is testable without Compose (`TodoListViewModelTest`), and the screen has no logic. | `feature/todo/presentation/TodoUi.kt` |
+| D-051 | **The assistant can complete and delete todos, by id.** `complete_todo(id)` and `delete_todo(id)` take the `#id` that `search_todos` shows. The system prompt allows delete only when the user asks for it. | Proposed | The user asked for both. The id is the only handle the model has after a search. A title match could hit the wrong todo. | `feature/assistant/data/CompleteTodoTool.kt`, `DeleteTodoTool.kt`, `ToolSupport.kt`, `di/AssistantModule.kt` |
+| D-052 | **The assistant uses GPT-5 Mini.** Haiku 4.5 announced the change without calling `complete_todo`. | Locked | The user chose the switch after the failure. Haiku is kept as one line in `AssistantModule`. | `di/AssistantModule.kt`, `CLAUDE.md` |
 
 ## To verify
 
@@ -272,6 +304,11 @@ Nothing below has been run in TodoAI yet. Claims marked "from CanvaAI" were veri
 | V-017 | Koog's `OpenAILLMClient` works on Android through the same AI gateway and token, with tool calls. | Verified (device) | 2026-10-16, emulator: the gateway answered an OpenAI tool-use request (GPT-4o-mini) and the todo was added for 17 October. One message tested. Tested on GPT-4o-mini (Portuguese reply, see R-021) and GPT-5 Mini (correct, both languages). GPT-4.1 mini did not answer in 28 s. |
 
 ---
+| V-018 | ViewModel and unit tests: the five new `TodoListViewModelTest` cases and the full `testDebugUnitTest` suite. | Verified | 2026-10-19: all 13 test classes pass, 0 failures. |
+| V-019 | `RoomTodoDataSourceTest` on the device, including the new `deleteTodo_removes_only_that_todo`. | Verified | 2026-10-19, Pixel 9 emulator (API 35): 9 of 9 pass. |
+| V-020 | List screen on the device: the card layout, the overdue badge, a long title wrapping, the done toggle, delete, and the header counts. | Verified | 2026-10-19: five seeded rows, checked by screenshot. Tapping "Buy milk" checked it off, tapping "Renew passport" deleted it, and the header went from "4 to do · 1 done" to "2 to do · 2 done". |
+| V-021 | List screen in dark theme and at a large font scale, on a device. | Open | The light and dark previews exist, but nothing has run on a device in dark theme yet. |
+| V-022 | Assistant with GPT-5 Mini on the device: add, mark done (`complete_todo`) and delete (`delete_todo`), each with the tool call in the device log and the row in the database. | Verified | 2026-10-19, Pixel 9 emulator: all three as described in the timeline entry. |
 
 ## Risks and known bugs
 
@@ -304,6 +341,8 @@ Nothing below has been run in TodoAI yet. Claims marked "from CanvaAI" were veri
 | R-025 | **The schema is not exported** (`exportSchema = false`), so there is no schema JSON to test a migration against. | Open | Set `exportSchema = true` with a schema directory before the first migration is written. Version 1 has no migration to test yet. |
 
 ---
+| R-026 | **Delete has no undo.** One tap removes the todo from Room. | Accepted | D-049. |
+| R-027 | **Haiku 4.5 does not finish a change in one reply.** It searched and then stopped, saying what it would do. The prompt rule did not stop it. | Accepted | The provider is GPT-5 Mini now (D-052). A tool-use check in the agent loop would fix it for any model. |
 
 ## Open product decisions
 

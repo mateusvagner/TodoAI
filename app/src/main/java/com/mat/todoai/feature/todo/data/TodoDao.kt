@@ -31,4 +31,7 @@ internal interface TodoDao {
 
     @Query("UPDATE todos SET isDone = :isDone WHERE id = :id")
     suspend fun setDone(id: Long, isDone: Boolean)
+
+    @Query("DELETE FROM todos WHERE id = :id")
+    suspend fun delete(id: Long)
 }

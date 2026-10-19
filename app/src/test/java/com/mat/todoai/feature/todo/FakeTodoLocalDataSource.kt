@@ -48,11 +48,18 @@ class FakeTodoLocalDataSource : TodoLocalDataSource {
     }
 
     override suspend fun setDone(id: Long, isDone: Boolean): EmptyResult<DataError.Local> {
+        if (shouldFail) return Result.Error(DataError.Local.UNKNOWN)
         val index = todos.indexOfFirst { it.id == id }
         if (index >= 0) {
             todos[index] = todos[index].copy(isDone = isDone)
             changes.value++
         }
+        return Result.Success(Unit)
+    }
+
+    override suspend fun deleteTodo(id: Long): EmptyResult<DataError.Local> {
+        if (shouldFail) return Result.Error(DataError.Local.UNKNOWN)
+        if (todos.removeAll { it.id == id }) changes.value++
         return Result.Success(Unit)
     }
 

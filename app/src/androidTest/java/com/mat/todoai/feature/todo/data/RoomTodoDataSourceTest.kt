@@ -125,6 +125,17 @@ class RoomTodoDataSourceTest {
         assertThat(todo.isDone).isEqualTo(true)
     }
 
+    @Test
+    fun deleteTodo_removes_only_that_todo() = runTest {
+        store.addTodo("Pay rent", LocalDate.of(2026, 10, 1))
+        store.addTodo("Buy milk", LocalDate.of(2026, 10, 2))
+
+        store.deleteTodo(1L)
+
+        val todos = (store.getTodos() as Result.Success).data
+        assertThat(todos.titles()).containsExactly("Buy milk")
+    }
+
     private fun inMemoryDatabase(context: Context): TodoDatabase =
         Room.inMemoryDatabaseBuilder<TodoDatabase>(context)
             .setDriver(AndroidSQLiteDriver())

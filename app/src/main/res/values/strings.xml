@@ -13,7 +13,16 @@
     <string name="nav_list">List</string>
     <string name="nav_add">Add</string>
     <string name="nav_assistant">AI</string>
-    <string name="list_placeholder">List (placeholder)</string>
+    <string name="list_title">Todos</string>
+    <string name="list_summary">%1$d to do · %2$d done</string>
+    <string name="list_empty_title">No todos yet</string>
+    <string name="list_empty_body">Add one from the Add tab, or ask the assistant.</string>
+    <string name="todo_overdue">Overdue</string>
+    <string name="todo_state_open">To do</string>
+    <string name="todo_state_done">Done</string>
+    <string name="todo_mark_done">Mark as done</string>
+    <string name="todo_mark_not_done">Mark as not done</string>
+    <string name="todo_delete_cd">Delete %1$s</string>
     <string name="add_placeholder">Add todo (placeholder)</string>
 
     <string name="error_no_internet">No internet connection</string>

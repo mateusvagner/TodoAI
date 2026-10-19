@@ -70,6 +70,7 @@ interface TodoLocalDataSource {
     suspend fun searchTodos(query: String?, from: LocalDate?, to: LocalDate?): Result<List<Todo>, DataError.Local>
 
     suspend fun setDone(id: Long, isDone: Boolean): EmptyResult<DataError.Local>
+    suspend fun deleteTodo(id: Long): EmptyResult<DataError.Local>
 }
 ```
 
@@ -156,6 +157,9 @@ interface TodoDao {
 
     @Query("UPDATE todos SET isDone = :isDone WHERE id = :id")
     suspend fun setDone(id: Long, isDone: Boolean)
+
+    @Query("DELETE FROM todos WHERE id = :id")
+    suspend fun delete(id: Long)
 }
 
 // feature.todo.data.TodoDatabase.kt
@@ -212,6 +216,8 @@ internal class RoomTodoDataSource(private val dao: TodoDao) : TodoLocalDataSourc
     }
 
     override suspend fun setDone(id: Long, isDone: Boolean) = localCall { dao.setDone(id, isDone) }
+
+    override suspend fun deleteTodo(id: Long) = localCall { dao.delete(id) }
 }
 
 /** Runs a Room call and turns failures into a typed error. Inline, so the block can call suspend functions. */

@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 
-/** One line of text in the middle of the screen, for the temporary List and Add tabs. */
+/** One line of text in the middle of the screen, for the temporary Add tab. */
 @Composable
 internal fun PlaceholderText(text: String, modifier: Modifier = Modifier) {
     Box(

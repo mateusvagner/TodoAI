@@ -45,6 +45,9 @@ internal class RoomTodoDataSource(
 
     override suspend fun setDone(id: Long, isDone: Boolean): EmptyResult<DataError.Local> =
         localCall { dao.setDone(id, isDone) }
+
+    override suspend fun deleteTodo(id: Long): EmptyResult<DataError.Local> =
+        localCall { dao.delete(id) }
 }
 
 /**

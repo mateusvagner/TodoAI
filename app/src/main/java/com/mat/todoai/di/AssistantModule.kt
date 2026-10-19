@@ -12,6 +12,8 @@ import ai.koog.http.client.ktor.KtorKoogHttpClient
 import ai.koog.prompt.llm.LLMProvider
 import com.mat.todoai.BuildConfig
 import com.mat.todoai.feature.assistant.data.AddTodoTool
+import com.mat.todoai.feature.assistant.data.CompleteTodoTool
+import com.mat.todoai.feature.assistant.data.DeleteTodoTool
 import com.mat.todoai.feature.assistant.data.AssistantLlm
 import com.mat.todoai.feature.assistant.data.AssistantToolSet
 import com.mat.todoai.feature.assistant.data.SearchTodosTool
@@ -31,7 +33,7 @@ enum class AssistantProvider { Anthropic, OpenAi }
 class AssistantModule {
 
     // The provider the assistant wraps. Change this line to switch; the agent code does not change.
-    private val provider = AssistantProvider.Anthropic
+    private val provider = AssistantProvider.OpenAi
 
     @Singleton
     fun assistantLlm(): AssistantLlm = when (provider) {
@@ -40,13 +42,15 @@ class AssistantModule {
     }
 
     // The tools the assistant may call, each built by Koin with only what it needs. The system prompt names
-    // the same three (AssistantSystemPromptTest checks it). Internal: the tool classes are internal.
+    // the same five (AssistantSystemPromptTest checks it). Internal: the tool classes are internal.
     @Singleton
     internal fun assistantToolSet(
         addTodo: AddTodoTool,
         searchTodos: SearchTodosTool,
         todoStats: TodoStatsTool,
-    ): AssistantToolSet = AssistantToolSet(listOf(addTodo, searchTodos, todoStats))
+        completeTodo: CompleteTodoTool,
+        deleteTodo: DeleteTodoTool,
+    ): AssistantToolSet = AssistantToolSet(listOf(addTodo, searchTodos, todoStats, completeTodo, deleteTodo))
 
     // Both executors send the same gateway token. GatewayKoogHttpClientFactory takes care of the gateway's quirks.
     private fun anthropicPromptExecutor(): PromptExecutor {

@@ -22,11 +22,22 @@ class AssistantSystemPromptTest {
     fun `the prompt names every tool the assistant gets`() {
         val prompt = assistantSystemPrompt(clock)
 
-        // The same three tools AssistantModule.assistantTools() provides.
+        // The same five tools AssistantModule.assistantToolSet() provides.
         val fake = FakeTodoLocalDataSource()
-        val names = listOf(AddTodoTool(fake), SearchTodosTool(fake), TodoStatsTool(fake, clock)).map { it.name }
-        assertThat(names.toSet()).isEqualTo(setOf("add_todo", "search_todos", "todo_stats"))
+        val names = listOf(
+            AddTodoTool(fake),
+            SearchTodosTool(fake),
+            TodoStatsTool(fake, clock),
+            CompleteTodoTool(fake),
+            DeleteTodoTool(fake),
+        ).map { it.name }
+        assertThat(names.toSet()).isEqualTo(setOf("add_todo", "search_todos", "todo_stats", "complete_todo", "delete_todo"))
         names.forEach { assertThat(prompt).contains(it) }
+    }
+
+    @Test
+    fun `the prompt tells the model to finish a change in the same reply`() {
+        assertThat(assistantSystemPrompt(clock)).contains("Never say what you will do and then stop")
     }
 
     @Test

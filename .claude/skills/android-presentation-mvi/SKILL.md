@@ -209,7 +209,7 @@ class TodoListViewModel(
 }
 ```
 
-There is no Action or Event yet: the list only displays. If the list can complete or delete todos (open decision), add `TodoListAction.OnToggleDone(id, isDone)` and call `todos.setDone(...)` from `viewModelScope`; the Room `Flow` re-emits and the list updates itself. Overdue is computed when the list is emitted, so it can go stale if the app stays open past midnight with no data change. That's fine for a POC.
+The list has actions and no events of its own: `TodoListAction.OnToggleDone(id, isDone)` and `OnDeleteClick(id)` call `setDone` and `deleteTodo` from `viewModelScope`, and Room's `Flow` re-emits so the list updates itself. A failed write sends `TodoListEvent.ShowSnackbar`. Overdue is computed in `TodoUi` when the list is emitted, so it can go stale if the app stays open past midnight with no data change. That's fine for a POC.
 
 ### Assistant screen: a long-running call that can be cancelled
 
