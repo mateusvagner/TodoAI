@@ -2,6 +2,13 @@ package com.mat.todoai.core.presentation
 
 import com.mat.todoai.R
 import com.mat.todoai.core.domain.DataError
+import com.mat.todoai.core.domain.MAX_TITLE_LENGTH
+import com.mat.todoai.core.domain.TodoError
+
+fun TodoError.toUiText(): UiText = when (this) {
+    TodoError.EMPTY_TITLE -> UiText.StringResource(R.string.error_title_empty)
+    TodoError.TITLE_TOO_LONG -> UiText.StringResource(R.string.error_title_too_long, listOf(MAX_TITLE_LENGTH))
+}
 
 fun DataError.toUiText(): UiText = when (this) {
     DataError.Local.DISK_FULL -> UiText.StringResource(R.string.error_disk_full)

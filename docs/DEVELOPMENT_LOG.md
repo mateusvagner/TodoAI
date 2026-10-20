@@ -220,7 +220,20 @@ The app is left with the provider set to Anthropic, as the user asked.
 
 **Not checked.** The Haiku behaviour is not fixed: it may come back if the provider changes again. A tool-use check in the agent loop would make it robust across models (not done).
 
-## Decisions
+### 2026-10-20: the Add screen
+
+**What was done.** The Add tab is a title field, a due-date field that opens a Material 3 date picker (starting on the current due date, UTC midnight in and out), and an "Add todo" button. `AddTodoViewModel` validates the title with `validateTitle` (the message comes from a new `TodoError.toUiText()`), saves through `TodoLocalDataSource.addTodo`, and sends a snackbar. The placeholder composable is removed.
+
+**Checks.** `./gradlew :app:testDebugUnitTest`: 77 tests, 0 failures (five new in `AddTodoViewModelTest`: blank title, save with trim and picked date, failed save, process-death restore, and the start date). On the Pixel 9 emulator: type, pick Oct 25, save, the snackbar shows, the title clears, and the todo is on the List tab as "Oct 25, 2026" (V-023).
+
+**Next.** The rest of V-023, and a keyboard-gap check on the Add field (R-022 applies here too).
+
+### 2026-10-20 (later): title placeholder and the date reset
+
+**What was done.** The title field shows "e.g. Buy milk" as a placeholder (`add_todo_title_hint`). Material shows it only while the field is focused and empty, with the label floating. After a save the due date resets to today (D-057), so the picked date no longer carries over; `AddTodoViewModel` takes the `Clock` as a property for this. The unit test for the save now asserts today's date.
+
+**Checks.** `./gradlew :app:testDebugUnitTest`: 77 tests, 0 failures. On the Pixel 9 emulator: the placeholder shows with the field focused. Save with Oct 25 shows "Todo added", clears the title, and the due date shows Oct 20.
+
 
 | Id | Decision | Status | Why / alternatives | Written in |
 |---|---|---|---|---|
@@ -278,6 +291,11 @@ The app is left with the provider set to Anthropic, as the user asked.
 | D-050 | **`TodoUi` decides "overdue" and formats the date**; the composables only render it. | Proposed | The rule is testable without Compose (`TodoListViewModelTest`), and the screen has no logic. | `feature/todo/presentation/TodoUi.kt` |
 | D-051 | **The assistant can complete and delete todos, by id.** `complete_todo(id)` and `delete_todo(id)` take the `#id` that `search_todos` shows. The system prompt allows delete only when the user asks for it. | Proposed | The user asked for both. The id is the only handle the model has after a search. A title match could hit the wrong todo. | `feature/assistant/data/CompleteTodoTool.kt`, `DeleteTodoTool.kt`, `ToolSupport.kt`, `di/AssistantModule.kt` |
 | D-052 | **The assistant uses GPT-5 Mini.** Haiku 4.5 announced the change without calling `complete_todo`. | Locked | The user chose the switch after the failure. Haiku is kept as one line in `AssistantModule`. | `di/AssistantModule.kt`, `CLAUDE.md` |
+| D-053 | **A todo can be due in the past.** It shows as overdue in the list. The picker has no `selectableDates` limit. | Locked | The user chose this from the open question in CLAUDE.md. Blocking past dates would be a `selectableDates` change in `DueDatePickerDialog`. | `feature/todo/presentation/AddScreen.kt`, `AddTodoViewModel.kt` |
+| D-054 | **After saving, a "Todo added" snackbar shows, the title clears and the picked date stays.** The form does not switch to the List tab. | Superseded by D-057 | The user chose this from the open question in CLAUDE.md. | `feature/todo/presentation/AddTodoViewModel.kt` |
+| D-055 | **Save is enabled unless a save is running.** A blank title is rejected on tap or on the keyboard's Done, with "Type a title first" under the field. | Proposed | The skill's `canSave` would disable Save on a blank title, so the error would never show from the button. Showing the error keeps one path for both inputs. | `AddTodoState.kt`, `AddTodoViewModel.kt` |
+| D-057 | **After saving, the due date goes back to today** (the clock's day), not the last picked day. The title clears, and the snackbar shows as before. Supersedes D-054's date rule. | Locked | The user asked for it on 2026-10-20. | `feature/todo/presentation/AddTodoViewModel.kt` |
+| D-056 | **The title and the picked date are saved in `SavedStateHandle`.** A process death restores them; the chat and the list are not affected. | Proposed | The skill's process-death rule for form fields. Tested in `AddTodoViewModelTest`. | `AddTodoViewModel.kt` |
 
 ## To verify
 
@@ -309,6 +327,7 @@ Nothing below has been run in TodoAI yet. Claims marked "from CanvaAI" were veri
 | V-020 | List screen on the device: the card layout, the overdue badge, a long title wrapping, the done toggle, delete, and the header counts. | Verified | 2026-10-19: five seeded rows, checked by screenshot. Tapping "Buy milk" checked it off, tapping "Renew passport" deleted it, and the header went from "4 to do · 1 done" to "2 to do · 2 done". |
 | V-021 | List screen in dark theme and at a large font scale, on a device. | Open | The light and dark previews exist, but nothing has run on a device in dark theme yet. |
 | V-022 | Assistant with GPT-5 Mini on the device: add, mark done (`complete_todo`) and delete (`delete_todo`), each with the tool call in the device log and the row in the database. | Verified | 2026-10-19, Pixel 9 emulator: all three as described in the timeline entry. |
+| V-023 | The Add screen on the device: type a title, pick a date, save; the snackbar, the cleared title, and the row on the List tab. | Partly | 2026-10-20, Pixel 9 emulator: "Todo added" shown, title cleared, date kept (Oct 25), and "Buy milk / Oct 25, 2026" on the List tab. Not run: the empty-title error, a past date (overdue), dark theme, rotation, a failing save, and the keyboard gap (R-022). Later the same day: after saving with Oct 25, the due date went back to Oct 20 and the title cleared (D-057). The placeholder shows with the field focused. |
 
 ## Risks and known bugs
 

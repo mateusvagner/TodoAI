@@ -14,7 +14,7 @@ Storage is local (Room). The assistant is built with [Koog](https://docs.koog.ai
 
 ## Current state (read this first)
 
-Phases 1 and 2 are built and run on the emulator. Navigation 3 is in: the bottom bar with List, Add and AI, and the AI tab keeps its chat across tab switches and rotation. The List screen is built (`TodoListViewModel`, the card and its atoms, D-048). The Add screen is still a placeholder (one line of text, no ViewModel). Room 3 and KSP are in: the todo data layer reads and writes Room (D-041 to D-045). The bottom bar is hidden while the keyboard is up, so the AI input sits above the keyboard (D-040, R-022). Back with the keyboard open closes the keyboard first (R-023). What exists:
+Phases 1 and 2 are built and run on the emulator. Navigation 3 is in: the bottom bar with List, Add and AI, and the AI tab keeps its chat across tab switches and rotation. The List screen is built (`TodoListViewModel`, the card and its atoms, D-048). The Add screen is built (`AddTodoViewModel`, D-053 to D-056): a title field, a due-date field that opens the date picker, and a save button. Room 3 and KSP are in: the todo data layer reads and writes Room (D-041 to D-045). The bottom bar is hidden while the keyboard is up, so the AI input sits above the keyboard (D-040, R-022). Back with the keyboard open closes the keyboard first (R-023). What exists:
 
 - **Build**: Kotlin **2.3.20**, AGP 9.4.1 with built-in Kotlin, Compose BOM 2025.12.00, Koin BOM 4.2.2 with the compiler plugin 1.2.1, Koog 1.3.0, Java 17 bytecode, minSdk 33, compileSdk/targetSdk 37, `buildConfig` with the debug-only gateway fields (values from `local.properties`), `INTERNET` permission, `TodoAIApp` with `@KoinApplication`.
 - **Core**: `core.domain` (`Result`, `DataError`, `Todo`, `TodoLocalDataSource`, `TodoError` with `validateTitle`), `core.presentation` (`UiText`, `ObserveAsEvents`, `toUiText()`), `core.ui.theme` (`TodoAITheme`, spacing, radius).
@@ -116,9 +116,9 @@ Features never depend on each other, and only `navigation` knows every screen. E
 These aren't decided. Ask before building, or pick the proposed default and say so:
 
 - **Complete and delete todos.** Decided (D-048): the list has a done button and a delete button, and delete has no undo (D-049).
-- **Past due dates.** Can a todo be scheduled in the past? Proposed: allow it (it shows as overdue), and pass `selectableDates` to the picker if that changes.
+- **Past due dates.** Decided (D-053): allowed; the todo shows as overdue. Pass `selectableDates` to the picker if that changes.
 - **Assistant with no date.** What does "add buy milk" do without a date? Proposed: the assistant asks for one (the system prompt says so).
-- **After saving a todo.** Proposed: a snackbar, and clear the title and keep the date. The alternative is switching to the List tab.
+- **After saving a todo.** Decided (D-057): a "Todo added" snackbar, the title clears, and the due date resets to today.
 - **Chat persistence.** The transcript lives in the ViewModel: it survives tab switches and rotation but not process death or Back from the AI tab. Proposed for a POC: leave it.
 - **Model.** The active provider is OpenAI, GPT-5 Mini (set in `AssistantModule`). Haiku 4.5 stopped after `search_todos` without calling `complete_todo` on the device (2026-10-19), so GPT-5 Mini is used for now.
 - **API key for release.** A dev-only key from `local.properties` goes into debug builds only. Anyone can extract a key bundled in an APK, so a release build needs a backend proxy (or another key source) before it can call the AI.

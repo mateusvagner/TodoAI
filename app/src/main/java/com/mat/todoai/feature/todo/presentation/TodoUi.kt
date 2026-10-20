@@ -14,7 +14,7 @@ data class TodoUi(
     val isDone: Boolean,
 )
 
-private val dueDateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+internal val dueDateFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
 fun Todo.toUi(today: LocalDate): TodoUi = TodoUi(
     id = id,

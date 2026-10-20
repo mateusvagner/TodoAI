@@ -23,7 +23,16 @@
     <string name="todo_mark_done">Mark as done</string>
     <string name="todo_mark_not_done">Mark as not done</string>
     <string name="todo_delete_cd">Delete %1$s</string>
-    <string name="add_placeholder">Add todo (placeholder)</string>
+    <string name="add_todo_title_label">Title</string>
+    <string name="add_todo_title_hint">e.g. Buy milk</string>
+    <string name="add_todo_due_label">Due date</string>
+    <string name="add_todo_pick_date">Pick the due date</string>
+    <string name="add_todo_save">Add todo</string>
+    <string name="todo_added">Todo added</string>
+    <string name="action_ok">OK</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="error_title_empty">Type a title first</string>
+    <string name="error_title_too_long">Title is too long, the limit is %1$d</string>
 
     <string name="error_no_internet">No internet connection</string>
     <string name="error_request_timeout">The request timed out</string>

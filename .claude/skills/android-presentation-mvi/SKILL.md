@@ -41,7 +41,6 @@ data class AddTodoState(
     val dueDate: LocalDate,
     val isSaving: Boolean = false,
 ) {
-    val canSave: Boolean get() = title.isNotBlank() && !isSaving
     val dueDateText: String get() = dueDate.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
 }
 
