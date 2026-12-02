@@ -1,12 +1,9 @@
 *.iml
 .gradle
 /local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
+# Android Studio settings: per-user (emulator paths, JDK, email) or regenerated on open.
+# The build lives in Gradle, so nothing here is needed to build.
+/.idea/
 .DS_Store
 /build
 /captures
