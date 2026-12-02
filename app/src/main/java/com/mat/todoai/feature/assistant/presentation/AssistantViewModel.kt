@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.mat.todoai.core.domain.Result
 import com.mat.todoai.core.domain.onFailure
 import com.mat.todoai.core.presentation.toUiText
-import com.mat.todoai.feature.assistant.domain.ChatTurn
 import com.mat.todoai.feature.assistant.domain.TodoAssistant
 import com.mat.todoai.feature.assistant.domain.validateMessage
 import kotlinx.coroutines.Job
@@ -41,13 +40,13 @@ class AssistantViewModel(
 
     private fun send() {
         if (_state.value.isThinking) return
+
         val text = _state.value.input.trim()
         validateMessage(text).onFailure { error ->
             _state.update { it.copy(inputError = error.toUiText()) }
             return
         }
-        // The transcript is UI state, and it is also what the agent is given: nothing lives in the data layer.
-        val conversation = _state.value.messages.map { it.toChatTurn() } + ChatTurn(ChatTurn.Role.User, text)
+
         _state.update {
             it.copy(
                 messages = it.messages + ChatMessageUi(nextId++, isFromUser = true, text = text),
@@ -55,6 +54,11 @@ class AssistantViewModel(
                 isThinking = true,
             )
         }
+
+        // The transcript is UI state, and it is also what the agent is given: nothing lives in the data layer.
+        // The new user message is already its last entry, so it is not added again here.
+        val conversation = _state.value.messages.map { it.toChatTurn() }
+
         replyJob = viewModelScope.launch {
             val result = assistant.reply(conversation)
             // Finish state updates before sending an event, or a backgrounded app keeps showing the spinner.
@@ -68,6 +72,7 @@ class AssistantViewModel(
                     },
                 )
             }
+
             result.onFailure { error -> _events.send(AssistantEvent.ShowSnackbar(error.toUiText())) }
         }
     }

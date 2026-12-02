@@ -234,6 +234,16 @@ The app is left with the provider set to Anthropic, as the user asked.
 
 **Checks.** `./gradlew :app:testDebugUnitTest`: 77 tests, 0 failures. On the Pixel 9 emulator: the placeholder shows with the field focused. Save with Oct 25 shows "Todo added", clears the title, and the due date shows Oct 20.
 
+### 2026-12-02: the new message was sent to the agent twice
+
+**What was seen.** The payload sent to the model had the last user message twice: once under "Earlier in this conversation" and again as "The user's new message". Not `toAgentInput()`: it drops the last turn and lists the rest as history, which is correct for a list that ends with the new message once.
+
+**Cause.** In `AssistantViewModel.send()` the `conversation` line had been moved below the `_state.update` that appends the user message to the transcript, but it still added `ChatTurn(User, text)` on top of `state.messages`. So the new turn was in the list twice (R-028). The same uncommitted edit also changed `toAgentInput()` to `appendLine("The user's new message: $current")`, which dropped the blank line before it and added a trailing newline, and broke `AgentInputTest`.
+
+**Fix.** `send()` now builds the conversation from the updated `state.messages` alone (its last entry is the new message), and `toAgentInput()` gives its old output again (blank line, no trailing newline). New test: the first message reaches the assistant exactly once.
+
+**Checks.** Before the fix, `./gradlew :app:testDebugUnitTest --tests "com.mat.todoai.feature.assistant.*"`: 52 tests, 2 failed (`the transcript given to the assistant contains the earlier turns`, `earlier turns are listed before the new message`). After: `./gradlew :app:testDebugUnitTest`: 78 tests, 0 failures; the results XML shows `AssistantViewModelTest` 7 and `AgentInputTest` 5 run, none skipped. Not rerun on the device or against the gateway.
+
 
 | Id | Decision | Status | Why / alternatives | Written in |
 |---|---|---|---|---|
@@ -362,6 +372,7 @@ Nothing below has been run in TodoAI yet. Claims marked "from CanvaAI" were veri
 ---
 | R-026 | **Delete has no undo.** One tap removes the todo from Room. | Accepted | D-049. |
 | R-027 | **Haiku 4.5 does not finish a change in one reply.** It searched and then stopped, saying what it would do. The prompt rule did not stop it. | Accepted | The provider is GPT-5 Mini now (D-052). A tool-use check in the agent loop would fix it for any model. |
+| R-028 | **The new user message was given to the agent twice** (in the history and as the new message), after the `conversation` line in `AssistantViewModel.send()` was moved below the state update. | Fixed | 2026-12-02: `send()` uses `state.messages` as it is, and `AssistantViewModelTest` checks both the first send and a later one. Not checked on the device. Keep the conversation built from the transcript only, and don't add the new turn again. |
 
 ## Open product decisions
 

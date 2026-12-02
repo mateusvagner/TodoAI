@@ -85,6 +85,15 @@ class AssistantViewModelTest {
     }
 
     @Test
+    fun `the first message is given to the assistant exactly once`() {
+        send("Hello")
+
+        assertThat(assistant.conversations.single()).isEqualTo(
+            listOf(ChatTurn(ChatTurn.Role.User, "Hello")),
+        )
+    }
+
+    @Test
     fun `the transcript given to the assistant contains the earlier turns`() {
         send("My name is Sam")
         send("What is my name?")
