@@ -58,7 +58,7 @@ Status words: **Locked** (the user decided), **Proposed** (Claude's suggestion, 
 
 ### 2026-10-16, session 2 (continued): Phase 2, tools over an in-memory store
 
-**Starting point.** Phase 1 committed as 46df2b1. Brief: three tools (`add_todo`, `search_todos`, `todo_stats`) over a temporary in-memory store, unit tests, device conversation checks against the real gateway, the V-007 throwing-tool check, and the log updated as the work goes.
+**Starting point.** Phase 1 committed as 7f3babf. Brief: three tools (`add_todo`, `search_todos`, `todo_stats`) over a temporary in-memory store, unit tests, device conversation checks against the real gateway, the V-007 throwing-tool check, and the log updated as the work goes.
 
 **What was built.** `InMemoryTodoDataSource` (D-029, temporary). `AddTodoTool`, `SearchTodosTool`, `TodoStatsTool`, `ToolSupport.kt` (`parseIsoDate`, `TodoError.reason()`) and `TodoToolRegistry.kt` (`todoToolRegistry(todos, clock)`). `KoogTodoAssistant` now takes the todos and the clock, sets `maxIterations = 10`, and uses the full system prompt, which names the three tools and today's date (D-030, D-031).
 
@@ -128,7 +128,7 @@ The app is left with the provider set to Anthropic, as the user asked.
 
 ### 2026-10-16, session 3: Navigation 3, bottom bar and placeholder tabs
 
-**Starting point.** Last commit f4b3073, not changed here. The app shows only `AssistantRoot` (no navigation). Brief: Navigation 3 1.2.0 and `lifecycle-viewmodel-navigation3` 2.11.0; three routes (List, Add, AI) behind a Material 3 `NavigationBar`; placeholder List and Add screens with one line of text; the AI chat unchanged; unit tests for the tab back stack; device checks of tabs, rotation, Back and the keyboard. No Room, no KSP, no assistant changes, no commit.
+**Starting point.** Last commit 4ec5285, not changed here. The app shows only `AssistantRoot` (no navigation). Brief: Navigation 3 1.2.0 and `lifecycle-viewmodel-navigation3` 2.11.0; three routes (List, Add, AI) behind a Material 3 `NavigationBar`; placeholder List and Add screens with one line of text; the AI chat unchanged; unit tests for the tab back stack; device checks of tabs, rotation, Back and the keyboard. No Room, no KSP, no assistant changes, no commit.
 
 **Step 1: dependencies.** Added Navigation 3 1.2.0 and `lifecycle-viewmodel-navigation3` 2.11.0 to the catalog and `app/build.gradle.kts`. Koin's `koin-androidx-compose` stays; `koin-compose-navigation3` not added (D-004). Resolved and built with no changes to the versions.
 
@@ -244,6 +244,20 @@ The app is left with the provider set to Anthropic, as the user asked.
 
 **Checks.** Before the fix, `./gradlew :app:testDebugUnitTest --tests "com.mat.todoai.feature.assistant.*"`: 52 tests, 2 failed (`the transcript given to the assistant contains the earlier turns`, `earlier turns are listed before the new message`). After: `./gradlew :app:testDebugUnitTest`: 78 tests, 0 failures; the results XML shows `AssistantViewModelTest` 7 and `AgentInputTest` 5 run, none skipped. Not rerun on the device or against the gateway.
 
+### 2026-12-07: secrets check before the first GitHub push
+
+**Why.** The user wants to push the repository to GitHub and asked for a check that no key, token or other private data is in it.
+
+**What was checked.** All 136 tracked files and every commit on both branches (`main`, `fix/assistant-duplicate-message`; no stashes or tags). Common key formats (Anthropic, OpenAI, AWS, Google, GitHub, Slack, private keys, JWTs): no match. The actual `local.properties` values (the gateway token, the unused API key, the gateway URL and its host, and the first 12 characters of each key) were searched for in the working tree and with `git log --all -S`, without printing them: none was ever committed. `local.properties`, `.claude/settings.local.json`, `.idea/` and the build folders are ignored and untracked. Release builds get empty gateway strings.
+
+**What was found.** The work email was in `.idea/misc.xml`, committed in the first commit and untracked in D-058 (R-029). The same email is the author of every commit. `/Users/mateusvagner/Dev/CanvaAI` appears in this log and in the `koog-agents` skill: it shows the macOS username and a sibling project's name, judged low risk and left as is.
+
+**Done.** Preventive `.gitignore` lines for files that don't exist yet (D-059). Checked with `git ls-files -ci --exclude-standard`: no tracked file becomes ignored. The user then asked to clean the history as well (R-029); that needs their GitHub noreply address, which can't be looked up here (`gh` is not installed).
+
+**History rewrite (D-060).** The user gave the GitHub noreply address. A `git bundle` of every ref and a patch of the uncommitted changes were saved first (session scratchpad, not durable). The uncommitted changes were stashed, then `git filter-branch` rewrote both branches: `.idea/` removed from every commit's index, and the work email replaced by the noreply address as author and committer. `git-filter-repo` isn't installed, so the built-in command was used. The stash was popped, and the restored diff was byte-identical to the patch. The branches' commit email is now the noreply address in this repo's local git config, so the next commit doesn't bring the work email back.
+
+**Checks after the rewrite.** All 14 commits have the noreply address as author and committer. No commit has a `.idea/` file. `git log --branches -p --format=fuller` has no match for the work email's domain. Both branch tips have the same files as before (`git diff` against `refs/original` was empty). Commit subjects and author dates match the old list one to one. `refs/original/*` was then deleted so it can't be pushed. The old objects stay in the local reflog until git prunes them; nothing reaches them from a branch, so a push doesn't send them. Every hash changed: `46df2b1` is now `7f3babf` and `f4b3073` is now `4ec5285`; `CLAUDE.md` and this log were updated.
+
 
 | Id | Decision | Status | Why / alternatives | Written in |
 |---|---|---|---|---|
@@ -307,6 +321,8 @@ The app is left with the provider set to Anthropic, as the user asked.
 | D-057 | **After saving, the due date goes back to today** (the clock's day), not the last picked day. The title clears, and the snackbar shows as before. Supersedes D-054's date rule. | Locked | The user asked for it on 2026-10-20. | `feature/todo/presentation/AddTodoViewModel.kt` |
 | D-056 | **The title and the picked date are saved in `SavedStateHandle`.** A process death restores them; the chat and the list are not affected. | Proposed | The skill's process-death rule for form fields. Tested in `AddTodoViewModelTest`. | `AddTodoViewModel.kt` |
 | D-058 | **`.idea/` is not committed.** The whole folder is in `.gitignore` and was untracked (2026-12-02). | Proposed | Nine files were waiting to be committed, and the one already tracked (`misc.xml`, from the first commit) held 1,259 lines of device-picker data. Personal: `misc.xml` (email, IDE session), `deploymentTargetSelector.xml` (emulator path). Misleading: `compiler.xml` (Java 25 from the IDE's JDK, the build is Java 17), `detekt.xml` (the IDE plugin is on, no Detekt is set up). The rest are defaults Android Studio recreates, and the build reads none of them. Alternative: keep `gradle.xml`, `vcs.xml` and the inspection profile as shared settings. | `.gitignore` |
+| D-059 | **`.gitignore` also ignores `.kotlin/`, `*.jks`, `*.keystore`, `.env` and `google-services.json`** (2026-12-07). | Locked | The user chose it after the secrets check before the first GitHub push. None of these files exists yet. `.kotlin/` is the folder Kotlin 2.x creates for daemon and error files; the rest are signing keys and secrets a release build or a Firebase setup would add. | `.gitignore` |
+| D-060 | **Commits use the GitHub noreply address, and the history was rewritten before the first push** (2026-12-07). `.idea/` is gone from every commit, every author and committer email is the noreply address, and this repo's local `user.email` is set to it. | Locked | The user chose it so that the work email isn't public on GitHub. Nothing had been pushed, so new hashes break nobody's clone. Alternative: push as is, since the email was already on every commit. | local `.git/config`, git history |
 
 ## To verify
 
@@ -374,6 +390,7 @@ Nothing below has been run in TodoAI yet. Claims marked "from CanvaAI" were veri
 | R-026 | **Delete has no undo.** One tap removes the todo from Room. | Accepted | D-049. |
 | R-027 | **Haiku 4.5 does not finish a change in one reply.** It searched and then stopped, saying what it would do. The prompt rule did not stop it. | Accepted | The provider is GPT-5 Mini now (D-052). A tool-use check in the agent loop would fix it for any model. |
 | R-028 | **The new user message was given to the agent twice** (in the history and as the new message), after the `conversation` line in `AssistantViewModel.send()` was moved below the state update. | Fixed | 2026-12-02: `send()` uses `state.messages` as it is, and `AssistantViewModelTest` checks both the first send and a later one. Not checked on the device. Keep the conversation built from the transcript only, and don't add the new turn again. |
+| R-029 | **The work email is in the git history**: in `.idea/misc.xml` from the first commit (an Android Studio agent-session entry), and as the author of every commit. GitHub shows commit authors publicly. | Fixed | 2026-12-07: history rewritten before the first push (D-060): `.idea/` removed from every commit, author and committer email replaced by the GitHub noreply address, and checked on both branches. New commits in this repo use the noreply address. A clone made on another machine would use that machine's git email: set `user.email` there too. |
 
 ## Open product decisions
 
