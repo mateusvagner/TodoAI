@@ -19,7 +19,7 @@ Phases 1 and 2 are built and run on the emulator. Navigation 3 is in: the bottom
 - **Build**: Kotlin **2.3.20**, AGP 9.4.1 with built-in Kotlin, Compose BOM 2025.12.00, Koin BOM 4.2.2 with the compiler plugin 1.2.1, Koog 1.3.0, Java 17 bytecode, minSdk 33, compileSdk/targetSdk 37, `buildConfig` with the debug-only gateway fields (values from `local.properties`), `INTERNET` permission, `TodoAIApp` with `@KoinApplication`.
 - **Core**: `core.domain` (`Result`, `DataError`, `Todo`, `TodoLocalDataSource`, `TodoError` with `validateTitle`), `core.presentation` (`UiText`, `ObserveAsEvents`, `toUiText()`), `core.ui.theme` (`TodoAITheme`, spacing, radius).
 - **Assistant**: the chat screen with Clear chat, `AssistantViewModel`, and `KoogTodoAssistant` with the three tools (`add_todo`, `search_todos`, `todo_stats`). The tools read and write todos through `TodoLocalDataSource`, which `RoomTodoDataSource` implements on Room. `maxIterations = 10`.
-- **Git**: `main`, with the Phase 1 commit 7f3babf. Phase 2 is not committed; commit only when asked.
+- **Git**: `main`, with the Phase 1 commit 7f3babf. Pushed to `origin` (`git@github.com:mateusvagner/TodoAI.git`) on 2026-12-07. Commit and push only when asked. Commits use the GitHub noreply address (local `user.email`, D-060).
 - `docs/DEVELOPMENT_LOG.md` holds the timeline, the decisions (`D-nnn`), the checks (`V-nnn`) and the risks (`R-nnn`).
 
 Update this section as parts are built.

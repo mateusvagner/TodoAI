@@ -258,6 +258,8 @@ The app is left with the provider set to Anthropic, as the user asked.
 
 **Checks after the rewrite.** All 14 commits have the noreply address as author and committer. No commit has a `.idea/` file. `git log --branches -p --format=fuller` has no match for the work email's domain. Both branch tips have the same files as before (`git diff` against `refs/original` was empty). Commit subjects and author dates match the old list one to one. `refs/original/*` was then deleted so it can't be pushed. The old objects stay in the local reflog until git prunes them; nothing reaches them from a branch, so a push doesn't send them. Every hash changed: `46df2b1` is now `7f3babf` and `f4b3073` is now `4ec5285`; `CLAUDE.md` and this log were updated.
 
+**First push.** The user created `github.com/mateusvagner/TodoAI` and asked for the push. The remote was empty (`git ls-remote`: no refs). `origin` is `git@github.com:mateusvagner/TodoAI.git` (SSH, authenticated as `mateusvagner`). `main` (`eed2a3a`) and `fix/assistant-duplicate-message` (`cd3ee54`, already merged into `main`) were pushed with upstream tracking. Checked after the push: the remote refs match the local ones, all 16 commits on `origin/main` use the noreply address, and no ignored or secret file is in its tree. The provider switch in `AssistantModule.kt` stays uncommitted.
+
 
 | Id | Decision | Status | Why / alternatives | Written in |
 |---|---|---|---|---|
