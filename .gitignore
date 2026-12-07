@@ -13,3 +13,12 @@ local.properties
 
 # Per-user Claude Code permissions
 .claude/settings.local.json
+
+# Kotlin 2.x per-project data (daemon session files, error logs)
+.kotlin/
+
+# Secrets and signing keys: none exist yet, ignored before they do
+*.jks
+*.keystore
+.env
+google-services.json
